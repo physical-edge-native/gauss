@@ -30,7 +30,7 @@ def _inboxes(env, actions):
 
 def test_messages_arrive_one_step_later(model):
     env = WalkEnv("a2", 0, 0, {"form": "split"}, model=model)
-    assert env.obs_dim == env.critic_dim + N_LEGS * LEG_OBS and env.critic_dim == 49
+    assert env.obs_dim == env.critic_dim + N_LEGS * LEG_OBS and env.critic_dim == 61
     acts = _actions(6)
     got = _inboxes(env, acts)
     assert not got[0].any()  # nothing has arrived after the first step
@@ -64,8 +64,8 @@ def test_central_foot_contact_option(model):
     plain = WalkEnv("a2", 0, 0, model=model)
     with_contact = WalkEnv("a2", 0, 0, {"obs_foot_contact": True}, model=model)
     o1, o2 = plain._obs(), with_contact._obs()
-    assert o1.shape == (45,) and o2.shape == (49,)
-    np.testing.assert_array_equal(o1, o2[:45])
+    assert o1.shape == (57,) and o2.shape == (61,)
+    np.testing.assert_array_equal(o1, o2[:57])
 
 
 torch = pytest.importorskip("torch")

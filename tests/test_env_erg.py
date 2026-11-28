@@ -42,3 +42,14 @@ def test_same_seed_gives_identical_observations(model):
     a, b, c = run(3), run(3), run(4)
     assert a.tobytes() == b.tobytes()
     assert a.tobytes() != c.tobytes()
+
+
+@pytest.mark.parametrize("robot", ["erg", "a2", "go2"])
+def test_joint_loads_are_observed_within_limits(robot):
+    env = WalkEnv(robot, seed=2)
+    obs = env.reset()
+    for _ in range(25):  # 0.5 s standing
+        obs = env.step(np.zeros(env.act_dim))[0]
+    load = obs[9 + 2 * env.nu: 9 + 3 * env.nu]
+    assert np.all(np.abs(load) <= 1.0)
+    assert np.abs(load).max() > 0.01  # the legs carry the body

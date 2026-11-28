@@ -4,9 +4,10 @@ and the neighbours-only split form (one controller per leg, exchanging messages 
 Builds on ``gauss.sim`` (position servos with PD gains computed inside MuJoCo, torque limits of the
 models kept, physics 2 ms, control 20 ms = 50 Hz).
 
-Observation (45 for a 12-joint robot), all in the base (body) frame:
+Observation (57 for a 12-joint robot), all in the base (body) frame:
     base angular velocity * 0.25 (3), gravity direction (3), command * (2, 2, 0.25) (3),
-    joint positions - standing pose (12), joint velocities * 0.05 (12), previous action (12)
+    joint positions - standing pose (12), joint velocities * 0.05 (12),
+    joint loads (12): actuator force / the actuator's force limit, in [-1, 1] (#25), previous action (12)
     [+ foot contact (4), 1 = touching the floor, in actuator leg order, when config "obs_foot_contact" is set]
 Action (12): joint-target offsets from the standing pose, target = stand + action_scale * action.
 
@@ -14,7 +15,8 @@ Split form (config "form": "split"): the legs are numbered in the ring order of 
 models call the hind legs "R" for rear), and each leg's neighbours are the other leg at the same end of the body and
 the other leg on the same side. The observation is the whole-body observation (as above, always with foot contact;
 for the critic, used only in training) followed by the four legs' own observations (LEG_OBS values each):
-    own joint positions - standing pose (3), own joint velocities * 0.05 (3), own previous joint action (3),
+    own joint positions - standing pose (3), own joint velocities * 0.05 (3), own joint loads (3),
+    own previous joint action (3),
     own foot contact (1), base angular velocity * 0.25 (3), gravity direction (3), command scaled as above (3),
     leg identifier (one-hot, 4), message from the neighbour at the same end (1 + MSG_LEARNED),
     message from the neighbour on the same side (1 + MSG_LEARNED)
@@ -69,7 +71,7 @@ MSG_LEARNED = 4  # learned values in each message
 MSG_SIZE = 1 + MSG_LEARNED  # foot contact, learned values
 # Each leg's two neighbours in LEGS order: slot 0 the other leg at the same end, slot 1 the other leg on the same side.
 NEIGHBOURS = np.array([[i ^ 1, 3 - i] for i in range(N_LEGS)])
-LEG_OBS = 3 * LEG_JOINTS + 1 + 9 + N_LEGS + 2 * MSG_SIZE  # 33
+LEG_OBS = 4 * LEG_JOINTS + 1 + 9 + N_LEGS + 2 * MSG_SIZE  # 36
 LEG_ACT = LEG_JOINTS + MSG_LEARNED  # 7
 
 # Weights; the reward per step is sum(weight * term * dt), then clipped at 0.
@@ -101,6 +103,8 @@ class WalkEnv:
         self.qadr = sim.actuated_qpos_addresses(m)
         self.vadr = m.jnt_dofadr[jids].copy()
         self.stand = sim.stand_targets(m, robot)
+        self.force_limit = m.actuator_forcerange[:, 1].copy()  # every model's actuators are force-limited
+        assert (self.force_limit > 0).all(), self.force_limit
         self.d.qpos[self.qadr] = self.stand
         self.d.qpos[2] = sim.START_HEIGHT[robot]
         self.d.ctrl[:] = self.stand
@@ -140,7 +144,7 @@ class WalkEnv:
         assert self.form in ("central", "split"), self.form
         self.split = self.form == "split"
         self.with_contact = self.split or bool(self.cfg["obs_foot_contact"])
-        self.critic_dim = 9 + 3 * self.nu + 4 * self.with_contact  # the whole-body observation
+        self.critic_dim = 9 + 4 * self.nu + 4 * self.with_contact  # the whole-body observation
         if self.split:
             assert self.nu == N_LEGS * LEG_JOINTS
             # The message network has its own generator, so the env's other draws do not depend on it.
@@ -191,14 +195,15 @@ class WalkEnv:
         ]
         q = d.qpos[self.qadr] - self.stand
         dq = d.qvel[self.vadr] * s["dof_vel"]
-        whole = imu_cmd + [q, dq, self.last_action]
+        load = d.actuator_force / self.force_limit
+        whole = imu_cmd + [q, dq, load, self.last_action]
         if self.with_contact:
             whole.append(self.contact[self.act_leg_foot].astype(float))
         if not self.split:
             return np.concatenate(whole)
         contact = self.contact[self.leg_foot].astype(float)
         imu_cmd = np.concatenate(imu_cmd)
-        legs = [np.concatenate([q[a], dq[a], self.last_action[a], contact[i:i + 1], imu_cmd, self.leg_id[i],
+        legs = [np.concatenate([q[a], dq[a], load[a], self.last_action[a], contact[i:i + 1], imu_cmd, self.leg_id[i],
                                 self.inbox_values[i].ravel()]) for i, a in enumerate(self.leg_act)]
         return np.concatenate(whole + legs)
 
