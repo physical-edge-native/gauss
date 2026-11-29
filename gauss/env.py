@@ -105,6 +105,15 @@ class WalkEnv:
         self.stand = sim.stand_targets(m, robot)
         self.force_limit = m.actuator_forcerange[:, 1].copy()  # every model's actuators are force-limited
         assert (self.force_limit > 0).all(), self.force_limit
+        # Joint load is computed from the state and the command (not read from d.actuator_force, which after
+        # mj_step holds the force at the start of the last substep and so would differ after a resume).
+        # Every actuator here is an affine position servo on one joint: f = g * ctrl + b0 + b1 * l + b2 * v.
+        assert (m.actuator_gaintype == mujoco.mjtGain.mjGAIN_FIXED).all()
+        assert (m.actuator_biastype == mujoco.mjtBias.mjBIAS_AFFINE).all()
+        self.act_gear = m.actuator_gear[:, 0].copy()
+        self.act_gain = m.actuator_gainprm[:, 0].copy()
+        self.act_bias = m.actuator_biasprm[:, 0:3].copy()
+        self.force_low = m.actuator_forcerange[:, 0].copy()
         self.d.qpos[self.qadr] = self.stand
         self.d.qpos[2] = sim.START_HEIGHT[robot]
         self.d.ctrl[:] = self.stand
@@ -185,6 +194,14 @@ class WalkEnv:
             fall = bool(self.fall_geom[other].any())
         return foot, fall
 
+    def _actuator_force(self) -> np.ndarray:
+        d = self.d
+        length = self.act_gear * d.qpos[self.qadr]
+        velocity = self.act_gear * d.qvel[self.vadr]
+        b = self.act_bias
+        f = self.act_gain * d.ctrl + b[:, 0] + b[:, 1] * length + b[:, 2] * velocity
+        return np.clip(f, self.force_low, self.force_limit)
+
     def _obs(self) -> np.ndarray:
         d, s = self.d, self.cfg["obs_scales"]
         R = self._rot()
@@ -195,7 +212,7 @@ class WalkEnv:
         ]
         q = d.qpos[self.qadr] - self.stand
         dq = d.qvel[self.vadr] * s["dof_vel"]
-        load = d.actuator_force / self.force_limit
+        load = self._actuator_force() / self.force_limit
         whole = imu_cmd + [q, dq, load, self.last_action]
         if self.with_contact:
             whole.append(self.contact[self.act_leg_foot].astype(float))

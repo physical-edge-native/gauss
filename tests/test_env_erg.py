@@ -53,3 +53,16 @@ def test_joint_loads_are_observed_within_limits(robot):
     load = obs[9 + 2 * env.nu: 9 + 3 * env.nu]
     assert np.all(np.abs(load) <= 1.0)
     assert np.abs(load).max() > 0.01  # the legs carry the body
+
+
+@pytest.mark.parametrize("robot", ["erg", "a2", "go2"])
+def test_joint_load_matches_mujoco_force_for_the_current_state(robot):
+    import mujoco
+
+    env = WalkEnv(robot, seed=4)
+    env.reset()
+    rng = np.random.default_rng(0)
+    for _ in range(10):
+        env.step(rng.normal(0.0, 0.3, env.act_dim))
+    mujoco.mj_forward(env.m, env.d)  # actuator_force for the current state and command
+    np.testing.assert_allclose(env._actuator_force(), env.d.actuator_force, rtol=1e-9, atol=1e-9)
