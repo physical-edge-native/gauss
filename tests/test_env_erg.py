@@ -42,3 +42,25 @@ def test_same_seed_gives_identical_observations(model):
     a, b, c = run(3), run(3), run(4)
     assert a.tobytes() == b.tobytes()
     assert a.tobytes() != c.tobytes()
+
+
+def test_most_of_ergs_linear_commands_are_kept():
+    """The small-command threshold is scaled to erg's ranges, so most drawn commands are not set to zero."""
+    env = WalkEnv("erg", 0, 0)
+    assert env.cfg["small_command_to_zero"] == pytest.approx(0.046)
+    kept = 0
+    for _ in range(2000):
+        env._sample_command()
+        kept += bool(np.any(env.command[0:2] != 0.0))
+    assert kept / 2000 > 0.7
+
+
+def test_evaluation_commands_lie_within_each_robots_ranges():
+    from gauss import evaluate
+    for robot in ("erg", "a2"):
+        cfg = WalkEnv(robot, 0, 0).cfg
+        for cmd in evaluate.commands_for(cfg):
+            for c, k in zip(cmd, ("vx", "vy", "yaw")):
+                lo, hi = cfg["command_ranges"][k]
+                assert lo <= c <= hi
+    assert evaluate.commands_for(WalkEnv("a2", 0, 0).cfg) == [tuple(map(float, c)) for c in evaluate.COMMANDS]
