@@ -87,7 +87,10 @@ Commands are drawn from erg's ranges (±0.23 m/s, ±0.12 m/s, ±0.8 rad/s).
 | K2. Standing | The standing posture's numbers that erg computes (`erg.body_targets.standing` at `7c2f070`: centre-of-mass height, support rectangle, centre-of-mass offsets), computed on the model as gauss loads it | equal to erg's values to 1e-9 (relative) | as K1 |
 | K3. Walking, central policy | gauss's central policy at erg's size (5 seeds), evaluated with **erg's pass condition**: a commanded speed counts as reached after 10 s without a fall with the mean speed within 20 % of the command (`erg.env.REACH_SECONDS`, `REACH_TOLERANCE`), over 100 commands drawn with `erg.env.draw_command` | the share of commands reached is within **0.20** (absolute) of erg's central policy's share, mean over seeds on both sides; reported with both spreads | not a failure of either repository. It is reported, with the task differences above as the first suspects. If it cannot be read, the coordinator's fallback applies: run erg's task exactly in gauss (option (b) on #25) as a separate run |
 
-K1 and K2 are run as soon as gauss can import erg's simulator at the pinned commit. K3 is run when both central
+K1 and K2 are run by `scripts/check_against_erg.py`, not in CI, following the coordinator's answer of 2026-11-30
+on #25: it takes the path to an erg checkout at the pinned commit and writes a record to `docs/records/` with the
+erg and gauss commits, the MuJoCo version and the machine. CI does not fetch erg's code. Every pull request that
+moves the pin re-runs the script and adds a new record. K3 is run when both central
 policies exist. If erg's central results at `7c2f070` are not final, K3 uses what erg has at that commit and is
 repeated later, as the scope record says. The tolerance of K3 is wide because the tasks differ: it can catch a
 broken setup (a policy that does not walk), not small differences.
