@@ -58,6 +58,11 @@ CONFIG = {
 }
 
 LEGS = ("FL", "FR", "RR", "RL")  # ring order: front-left, front-right, hind-right, hind-left
+# Leg prefixes in the models that name the hind legs differently (erg: H for hind), mapped to LEGS.
+LEG_ALIASES = {"HR": "RR", "HL": "RL"}
+# Settings that differ per robot, applied over CONFIG unless the caller sets them.
+# erg: erg's command ranges (erg/env.py COMMAND_MAX at the pinned commit: 0.23 m/s, 0.12 m/s, 0.8 rad/s).
+ROBOT_CONFIG = {"erg": {"command_ranges": {"vx": (-0.23, 0.23), "vy": (-0.12, 0.12), "yaw": (-0.8, 0.8)}}}
 N_LEGS = 4
 LEG_JOINTS = 3
 MSG_LEARNED = 4  # learned values in each message
@@ -85,7 +90,7 @@ class WalkEnv:
     def __init__(self, robot: str = "a2", seed: int = 0, env_id: int = 0, config=None, weights=None, model=None):
         """``model``: a compiled ``sim.build_model(robot)`` to share between envs in one process (the
         compiled A2 model takes about 250 MB of memory, one MjData about 1 MB)."""
-        self.cfg = dict(CONFIG, **(config or {}))
+        self.cfg = dict(CONFIG, **ROBOT_CONFIG.get(robot, {}), **(config or {}))
         self.w = dict(REWARD_WEIGHTS, **(weights or {}))
         m = model if model is not None else sim.build_model(robot)
         self.robot, self.m, self.d = robot, m, mujoco.MjData(m)
@@ -101,9 +106,10 @@ class WalkEnv:
         self.d.ctrl[:] = self.stand
         self.max_steps = int(round(self.cfg["episode_s"] / self.dt))
         self.resample_every = int(round(self.cfg["command_resample_s"] / self.dt))
-        # Body classes for contacts with the floor: feet (sphere geoms on the calves) and fall bodies.
+        # Body classes for contacts with the floor: feet (sphere geoms on the lower legs) and fall bodies.
         self.floor = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, "floor")
-        calf_bodies = [b for b in range(m.nbody) if m.body(b).name.endswith("_calf")]
+        foot_suffix = "_" + sim.FOOT_BODY[robot]
+        calf_bodies = [b for b in range(m.nbody) if m.body(b).name.endswith(foot_suffix)]
         self.foot_geoms = np.array(
             [g for b in calf_bodies for g in range(m.ngeom)
              if m.geom_bodyid[g] == b and m.geom_type[g] == mujoco.mjtGeom.mjGEOM_SPHERE and m.geom_contype[g]])
@@ -111,7 +117,7 @@ class WalkEnv:
         fall_body = np.zeros(m.nbody, bool)
         for b in range(1, m.nbody):
             name = m.body(b).name
-            fall_body[b] = not name.endswith("_calf")  # base, hips, thighs
+            fall_body[b] = not name.endswith(foot_suffix)  # base, hips, thighs
         self.fall_geom = fall_body[m.geom_bodyid]
         self.foot_index = -np.ones(m.ngeom, int)
         self.foot_index[self.foot_geoms] = np.arange(4)
@@ -122,10 +128,11 @@ class WalkEnv:
         self.qpos0[3:7] = (1, 0, 0, 0)
         self.rng = np.random.default_rng(np.random.SeedSequence([seed, env_id]))
         # Legs: actuator indices of each leg's joints and the index of its foot in _contacts(), in LEGS order.
-        prefix = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j).split("_")[0] for j in jids]
+        leg_of = lambda name: LEG_ALIASES.get(name.split("_")[0], name.split("_")[0])  # noqa: E731
+        prefix = [leg_of(mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j)) for j in jids]
         self.leg_act = np.array([[i for i in range(self.nu) if prefix[i] == leg] for leg in LEGS])
         assert self.leg_act.shape == (N_LEGS, LEG_JOINTS), prefix
-        foot_leg = [m.body(m.geom_bodyid[g]).name.split("_")[0] for g in self.foot_geoms]
+        foot_leg = [leg_of(m.body(m.geom_bodyid[g]).name) for g in self.foot_geoms]
         self.leg_foot = np.array([foot_leg.index(leg) for leg in LEGS])
         # Foot contact in actuator leg order (the order of the legs' joints in the whole-body observation).
         self.act_leg_foot = np.array([self.leg_foot[LEGS.index(prefix[i])] for i in range(0, self.nu, LEG_JOINTS)])
