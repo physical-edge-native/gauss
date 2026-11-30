@@ -78,13 +78,17 @@ h is the mean height of the thigh joints above the floor in the settled standing
 - **(c) Scale the feet-air-time target with t₀** (0.5 s × t₀ / t₀,A2: 0.30 s for erg's robot, 0.39 s for Go2).
   This is the same kind of rule as #52 and #53, and it changes erg's reward before the first-look run.
 
-My recommendation is (a) now, and asking whether (c) should be done before the first-look run at erg's size,
+My recommendation was (a) now, and asking whether (c) should be done before the first-look run at erg's size,
 because it changes erg's reward and nothing has been trained at erg's size yet.
+
+**Answered (2026-12-01, coordinator, on #25):** (a) and (c) are both adopted. Each robot's Froude number is reported
+next to E1/T3, and the feet-air-time target scales with t₀ (#55). (b) was not decided.
 
 ## References
 
 - R. McN. Alexander and A. S. Jayes, "A dynamic similarity hypothesis for the gaits of quadrupedal mammals",
-  *Journal of Zoology*, 201(1), 57–76, 1983.
+  *Journal of Zoology*, 201(1), 135–152, 1983. doi:10.1111/j.1469-7998.1983.tb04266.x (page range checked against
+  the publisher's record on 2026-11-30).
 - N. Rudin, D. Hoeller, P. Reist and M. Hutter, "Learning to walk in minutes using massively parallel deep
   reinforcement learning", CoRL 2022 (legged_gym: the origin of the 0.5 s air-time target and the 0.25 tracking
   width).
