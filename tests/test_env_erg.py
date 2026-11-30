@@ -64,3 +64,19 @@ def test_evaluation_commands_lie_within_each_robots_ranges():
                 lo, hi = cfg["command_ranges"][k]
                 assert lo <= c <= hi
     assert evaluate.commands_for(WalkEnv("a2", 0, 0).cfg) == [tuple(map(float, c)) for c in evaluate.COMMANDS]
+
+
+def test_tracking_widths_scale_with_each_robots_command_range():
+    """Standing still at the largest command earns exp(-4) of the linear and exp(-1) of the yaw tracking term on
+    every robot; A2 and Go2 keep the widths 0.25 exactly."""
+    for robot in ("a2", "go2"):
+        cfg = WalkEnv(robot, 0, 0).cfg
+        assert cfg["tracking_sigma"] == 0.25 and cfg["tracking_sigma_yaw"] == 0.25
+    for robot in ("a2", "go2", "erg"):
+        cfg = WalkEnv(robot, 0, 0).cfg
+        vx, yaw = cfg["command_ranges"]["vx"][1], cfg["command_ranges"]["yaw"][1]
+        assert vx ** 2 / cfg["tracking_sigma"] == pytest.approx(4.0)
+        assert yaw ** 2 / cfg["tracking_sigma_yaw"] == pytest.approx(1.0)
+    cfg = WalkEnv("erg", 0, 0).cfg
+    assert cfg["tracking_sigma"] == pytest.approx(0.25 * 0.23 ** 2)
+    assert cfg["tracking_sigma_yaw"] == pytest.approx(0.64)
