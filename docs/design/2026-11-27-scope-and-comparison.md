@@ -65,9 +65,22 @@ command ranges (erg's are those of its own task at the pinned commit: 0.23 m/s f
   term and exp(−1) of the yaw term on every robot. With A2's width (0.25 (m/s)²), standing would earn 81 % of the
   linear term at erg's size, and the size effect would mix with how much the reward tells walking from standing.
 
-A2 and Go2 keep legged_gym's values, and their rewards are unchanged bit for bit. erg's own task (its reward, gait
-clock and actions) stays erg's; gauss's results at erg's size are checked against erg's simulator, not against erg's
-task.
+A2 and Go2 keep legged_gym's values for these three, and their rewards are unchanged by them bit for bit.
+
+One setting follows the robot's **time unit** t₀ = √(h/g), with h the hip height (added 2026-11-30, #25; see
+`docs/research/2026-11-30-dynamic-similarity-across-sizes.md`):
+
+- the feet-air-time target is 0.5 s × t₀ / t₀(A2): 0.5 s on A2, about 0.39 s on Go2 and 0.30 s on erg's robot. With
+  0.5 s everywhere, erg's robot would be asked for swings of about 4 t₀ against 2.4 t₀ on A2, which rewards slow, high
+  steps on the smallest robot. **This changes Go2's reward** (A2's is unchanged bit for bit). Any Go2 result trained
+  with the 0.5 s target was made under the earlier task.
+
+The commanded speeds are not dynamically similar: at the largest forward command the Froude number v²/(g h) is 0.036
+on erg's robot, 0.42 on Go2 and 0.25 on A2. The task is not changed for this; each robot's Froude number is reported
+next to E1 and T3.
+
+erg's own task (its reward, gait clock and actions) stays erg's; gauss's results at erg's size are checked against
+erg's simulator, not against erg's task.
 
 gauss does not claim that split control is better than central control, or than GPU-based computing. The measured
 differences, including where split control is worse, are the result.

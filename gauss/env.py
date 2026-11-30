@@ -31,6 +31,8 @@ Deterministic: each env draws everything from its own numpy Generator seeded by 
 """
 from __future__ import annotations
 
+import math
+
 import mujoco
 import numpy as np
 
@@ -49,7 +51,7 @@ CONFIG = {
     "tilt_limit_cos": 0.5,  # terminate when the base's up axis is more than 60 deg from vertical
     "tracking_sigma": 0.25,  # (m/s)^2, width of the linear tracking term
     "tracking_sigma_yaw": 0.25,  # (rad/s)^2, width of the yaw tracking term
-    "feet_air_time_target": 0.5,  # s
+    "feet_air_time_target": 0.5,  # s, for A2; scaled per robot in ROBOT_CONFIG
     "form": "central",  # or "split"
     "obs_foot_contact": False,  # central form: add foot contact (4) to the observation (equal sensors to split)
     "msg_loss": 0.0,  # split form: probability that a message is lost
@@ -74,10 +76,22 @@ def _scaled_widths(ranges: dict) -> dict:
             "tracking_sigma_yaw": CONFIG["tracking_sigma_yaw"] * (ranges["yaw"][1] / base["yaw"][1]) ** 2}
 
 
+# Hip height h (m): mean height of the thigh joints above the floor in the settled standing pose (WalkEnv.qpos0),
+# measured with MuJoCo 4.0.1 at the pinned model commits (a test checks it to 1 mm). The feet-air-time target scales
+# with the time unit t0 = sqrt(h / g), with A2 as the reference (legged_gym's 0.5 s), so that every robot is asked
+# for the same swing time in units of t0 (docs/research/2026-11-30-dynamic-similarity-across-sizes.md).
+HIP_HEIGHT = {"a2": 0.412, "go2": 0.244, "erg": 0.151}
+
+
+def _scaled_air_time(robot: str) -> dict:
+    return {"feet_air_time_target": CONFIG["feet_air_time_target"] * math.sqrt(HIP_HEIGHT[robot] / HIP_HEIGHT["a2"])}
+
+
 _ERG_RANGES = {"vx": (-0.23, 0.23), "vy": (-0.12, 0.12), "yaw": (-0.8, 0.8)}
 ROBOT_CONFIG = {"erg": {"command_ranges": _ERG_RANGES,
                         "small_command_to_zero": 0.2 * 0.23 / CONFIG["command_ranges"]["vx"][1],
-                        **_scaled_widths(_ERG_RANGES)}}
+                        **_scaled_widths(_ERG_RANGES), **_scaled_air_time("erg")},
+                "go2": _scaled_air_time("go2")}
 N_LEGS = 4
 LEG_JOINTS = 3
 MSG_LEARNED = 4  # learned values in each message
