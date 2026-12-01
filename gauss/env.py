@@ -90,7 +90,7 @@ class WalkEnv:
     def __init__(self, robot: str = "a2", seed: int = 0, env_id: int = 0, config=None, weights=None, model=None):
         """``model``: a compiled ``sim.build_model(robot)`` to share between envs in one process (the
         compiled A2 model takes about 250 MB of memory, one MjData about 1 MB)."""
-        self.cfg = dict(CONFIG, **ROBOT_CONFIG.get(robot, {}), **(config or {}))
+        self.cfg = {**CONFIG, **ROBOT_CONFIG.get(robot, {}), **(config or {})}
         self.w = dict(REWARD_WEIGHTS, **(weights or {}))
         m = model if model is not None else sim.build_model(robot)
         self.robot, self.m, self.d = robot, m, mujoco.MjData(m)

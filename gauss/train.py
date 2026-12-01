@@ -31,7 +31,7 @@ import torch
 import torch.nn as nn
 
 from . import machine
-from .env import CONFIG, LEG_ACT, LEG_JOINTS, LEG_OBS, MSG_SIZE, N_LEGS, REWARD_WEIGHTS
+from .env import CONFIG, LEG_ACT, LEG_JOINTS, LEG_OBS, MSG_SIZE, N_LEGS, REWARD_WEIGHTS, ROBOT_CONFIG
 from .vecenv import VecEnv
 
 PPO = {
@@ -160,6 +160,13 @@ def git_commit() -> str | None:
         return None
 
 
+def env_config(robot: str, **overrides) -> dict:
+    """The task settings for `robot`: CONFIG, then the robot's own settings (env.ROBOT_CONFIG), then `overrides`.
+    Written to config.json, and passed to every env, so it must already hold the robot's settings: starting from
+    CONFIG alone would give erg's robot A2's command ranges."""
+    return {**CONFIG, **ROBOT_CONFIG.get(robot, {}), **overrides}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
@@ -190,8 +197,8 @@ def main(argv=None):
     hp = dict(PPO, num_envs=args.num_envs, num_workers=args.workers, steps_per_env=args.steps_per_env,
               form=args.form, hidden=hidden)
     del hp["split_hidden"]
-    env_cfg = dict(CONFIG, form=args.form, obs_foot_contact=args.foot_contact, msg_loss=args.msg_loss,
-                   msg_delay=args.msg_delay, msg_jitter=args.msg_jitter)
+    env_cfg = env_config(args.robot, form=args.form, obs_foot_contact=args.foot_contact, msg_loss=args.msg_loss,
+                         msg_delay=args.msg_delay, msg_jitter=args.msg_jitter)
     os.makedirs(args.out, exist_ok=True)
 
     torch.manual_seed(args.seed)
