@@ -46,3 +46,12 @@ def test_evaluate_runs(tmp_path):
     res = evaluate.evaluate(str(tmp_path / "a" / "last.pt"), seconds=2.0)
     assert len(res["commands"]) == len(evaluate.COMMANDS)
     assert res["falls_per_minute"] >= 0 and res["lin_vel_err"] is not None
+
+
+def test_training_on_ergs_robot_uses_ergs_task(tmp_path):
+    """Training on erg's robot starts and records erg's own settings (its command ranges), not CONFIG's alone."""
+    _run(tmp_path / "erg", 0, 1, "--robot", "erg")
+    with open(tmp_path / "erg" / "config.json") as f:
+        env = json.load(f)["env"]
+    assert env["command_ranges"]["vx"] == [-0.23, 0.23]
+    assert train.env_config("a2") == train.CONFIG
