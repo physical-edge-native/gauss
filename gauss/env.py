@@ -47,7 +47,8 @@ CONFIG = {
     "init_joint_noise": 0.1,  # rad, uniform
     "init_vel_noise": 0.1,  # m/s and rad/s on the base, uniform
     "tilt_limit_cos": 0.5,  # terminate when the base's up axis is more than 60 deg from vertical
-    "tracking_sigma": 0.25,
+    "tracking_sigma": 0.25,  # (m/s)^2, width of the linear tracking term
+    "tracking_sigma_yaw": 0.25,  # (rad/s)^2, width of the yaw tracking term
     "feet_air_time_target": 0.5,  # s
     "form": "central",  # or "split"
     "obs_foot_contact": False,  # central form: add foot contact (4) to the observation (equal sensors to split)
@@ -64,8 +65,19 @@ LEG_ALIASES = {"HR": "RR", "HL": "RL"}
 # erg: erg's command ranges (erg/env.py COMMAND_MAX at the pinned commit: 0.23 m/s, 0.12 m/s, 0.8 rad/s), and the
 # small-command threshold scaled with the forward range (0.2 of the largest forward speed, as for A2 and Go2), so
 # that most of erg's commands are not set to zero (with 0.2 m/s, 81 % of them would be).
-ROBOT_CONFIG = {"erg": {"command_ranges": {"vx": (-0.23, 0.23), "vy": (-0.12, 0.12), "yaw": (-0.8, 0.8)},
-                        "small_command_to_zero": 0.2 * 0.23 / CONFIG["command_ranges"]["vx"][1]}}
+# The tracking widths are scaled with the square of the largest command (forward for the linear term, yaw for the
+# yaw term), so that standing still at the largest command earns the same share of the tracking reward as on A2 and
+# Go2 (exp(-4) linear, exp(-1) yaw). With 0.25 (m/s)^2, standing would earn 81 % of the linear term at erg's size.
+def _scaled_widths(ranges: dict) -> dict:
+    base = CONFIG["command_ranges"]
+    return {"tracking_sigma": CONFIG["tracking_sigma"] * (ranges["vx"][1] / base["vx"][1]) ** 2,
+            "tracking_sigma_yaw": CONFIG["tracking_sigma_yaw"] * (ranges["yaw"][1] / base["yaw"][1]) ** 2}
+
+
+_ERG_RANGES = {"vx": (-0.23, 0.23), "vy": (-0.12, 0.12), "yaw": (-0.8, 0.8)}
+ROBOT_CONFIG = {"erg": {"command_ranges": _ERG_RANGES,
+                        "small_command_to_zero": 0.2 * 0.23 / CONFIG["command_ranges"]["vx"][1],
+                        **_scaled_widths(_ERG_RANGES)}}
 N_LEGS = 4
 LEG_JOINTS = 3
 MSG_LEARNED = 4  # learned values in each message
@@ -78,7 +90,7 @@ LEG_ACT = LEG_JOINTS + MSG_LEARNED  # 7
 # Weights; the reward per step is sum(weight * term * dt), then clipped at 0.
 REWARD_WEIGHTS = {
     "tracking_lin_vel": 1.0,  # exp(-|v_xy,cmd - v_xy|^2 / sigma)
-    "tracking_ang_vel": 0.5,  # exp(-(yaw_cmd - w_z)^2 / sigma)
+    "tracking_ang_vel": 0.5,  # exp(-(yaw_cmd - w_z)^2 / sigma_yaw)
     "lin_vel_z": -2.0,  # v_z^2
     "ang_vel_xy": -0.05,  # w_x^2 + w_y^2
     "torques": -1e-5,  # sum tau^2
@@ -294,10 +306,9 @@ class WalkEnv:
 
         lin_err2 = float(np.sum((self.command[0:2] - v_body[0:2]) ** 2))
         yaw_err2 = float((self.command[2] - w_body[2]) ** 2)
-        sig = c["tracking_sigma"]
         terms = {
-            "tracking_lin_vel": np.exp(-lin_err2 / sig),
-            "tracking_ang_vel": np.exp(-yaw_err2 / sig),
+            "tracking_lin_vel": np.exp(-lin_err2 / c["tracking_sigma"]),
+            "tracking_ang_vel": np.exp(-yaw_err2 / c["tracking_sigma_yaw"]),
             "lin_vel_z": v_body[2] ** 2,
             "ang_vel_xy": w_body[0] ** 2 + w_body[1] ** 2,
             "torques": float(np.sum(d.actuator_force ** 2)),
