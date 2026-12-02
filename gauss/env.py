@@ -61,8 +61,11 @@ LEGS = ("FL", "FR", "RR", "RL")  # ring order: front-left, front-right, hind-rig
 # Leg prefixes in the models that name the hind legs differently (erg: H for hind), mapped to LEGS.
 LEG_ALIASES = {"HR": "RR", "HL": "RL"}
 # Settings that differ per robot, applied over CONFIG unless the caller sets them.
-# erg: erg's command ranges (erg/env.py COMMAND_MAX at the pinned commit: 0.23 m/s, 0.12 m/s, 0.8 rad/s).
-ROBOT_CONFIG = {"erg": {"command_ranges": {"vx": (-0.23, 0.23), "vy": (-0.12, 0.12), "yaw": (-0.8, 0.8)}}}
+# erg: erg's command ranges (erg/env.py COMMAND_MAX at the pinned commit: 0.23 m/s, 0.12 m/s, 0.8 rad/s), and the
+# small-command threshold scaled with the forward range (0.2 of the largest forward speed, as for A2 and Go2), so
+# that most of erg's commands are not set to zero (with 0.2 m/s, 81 % of them would be).
+ROBOT_CONFIG = {"erg": {"command_ranges": {"vx": (-0.23, 0.23), "vy": (-0.12, 0.12), "yaw": (-0.8, 0.8)},
+                        "small_command_to_zero": 0.2 * 0.23 / CONFIG["command_ranges"]["vx"][1]}}
 N_LEGS = 4
 LEG_JOINTS = 3
 MSG_LEARNED = 4  # learned values in each message
