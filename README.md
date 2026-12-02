@@ -25,7 +25,8 @@ control is better than central control; the measured differences, including wher
 control is worse, are the result.
 
 The sister repository [erg](https://github.com/physical-edge-native/erg) makes the same
-comparison on a cheap four-legged robot that is built and run. gauss starts at erg's size,
+comparison on a small four-legged robot built from hobby servos and microcontrollers, which is
+built and run. gauss starts at erg's size,
 checks its results against erg's simulator, and then widens the size and the kind of robot.
 
 Plan (see [the scope record](docs/design/2026-11-27-scope-and-comparison.md)):
