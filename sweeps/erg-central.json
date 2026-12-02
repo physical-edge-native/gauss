@@ -1,0 +1,8 @@
+{
+ "note": "Stage 1 (#58, #25): the central policy at erg's size with foot contact (the same sensors as the split form), 5 seeds, at train.py's default width. Run in the cloud in chunks with scripts/stage1-chunk.sh. The budget of 20 M environment steps per seed is the proposal in docs/design/2026-12-02-stage1-in-the-cloud.md; raising it later continues the finished runs.",
+ "budget_env_steps": 20000000,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": ["--foot-contact"],
+ "grid": {"robot": ["erg"], "form": ["central"], "hidden": [null], "seed": [0, 1, 2, 3, 4]}
+}
