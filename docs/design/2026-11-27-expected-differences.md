@@ -29,6 +29,13 @@ joints). Same model, sensors, command, reward, evaluation and training budget fo
 - **Quality Q**: set per robot after the central policy on that robot is trained and before the split form is
   trained, from the central policy's learning curve, and added to this record with the commit that sets it.
 - **Training computation** is reported both per environment step and per CPU hour.
+- **Entropy bonus in the split form** (added 2026-12-02, #28, maintainer's decision, option A). The entropy bonus
+  covers the joint targets only, not the learned message values. The message values start with a standard deviation
+  of 0.1; the joint targets keep 1.0. The reason is #28's measurement on A2: with the bonus over every action value,
+  the message noise grew from 1 to about 31 in 525 updates. The messages are clipped to [-1, 1] before they are sent,
+  so larger noise cost the policy nothing while the bonus kept rewarding it, and the messages became close to random
+  ±1 during training. The central form has no messages and is unchanged. Whether erg's split form has the same
+  problem is checked in erg; if both repositories adopt the same rule, it is recorded in pena-meta.
 
 ## The smallest network that reaches Q (used by M1)
 
