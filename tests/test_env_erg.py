@@ -1,5 +1,6 @@
 """The walking task on erg's robot (body layout L1, fetched at a pinned commit): both forms build with erg's leg and
 foot names mapped onto gauss's leg order, use erg's command ranges, stand with zero action, and are deterministic."""
+import mujoco
 import numpy as np
 import pytest
 
@@ -80,3 +81,23 @@ def test_tracking_widths_scale_with_each_robots_command_range():
     cfg = WalkEnv("erg", 0, 0).cfg
     assert cfg["tracking_sigma"] == pytest.approx(0.25 * 0.23 ** 2)
     assert cfg["tracking_sigma_yaw"] == pytest.approx(0.64)
+
+
+def test_air_time_target_scales_with_each_robots_time_unit():
+    """The feet-air-time target is 0.5 s x t0 / t0(A2), t0 = sqrt(h / g); A2 keeps 0.5 s exactly, and the tabled hip
+    heights match the models' settled standing pose to 1 mm."""
+    from gauss.env import HIP_HEIGHT
+    assert WalkEnv("a2", 0, 0).cfg["feet_air_time_target"] == 0.5
+    for robot in ("a2", "go2", "erg"):
+        env = WalkEnv(robot, 0, 0)
+        d = env.d
+        d.qpos[:] = env.qpos0
+        d.qvel[:] = 0.0
+        mujoco.mj_forward(env.m, d)
+        thighs = [b for b in range(env.m.nbody) if env.m.body(b).name.endswith("thigh")]
+        assert len(thighs) == 4
+        assert float(np.mean(d.xpos[thighs, 2])) == pytest.approx(HIP_HEIGHT[robot], abs=1e-3)
+        t0, t0_a2 = np.sqrt(HIP_HEIGHT[robot] / 9.81), np.sqrt(HIP_HEIGHT["a2"] / 9.81)
+        assert env.cfg["feet_air_time_target"] == pytest.approx(0.5 * t0 / t0_a2)
+    assert WalkEnv("erg", 0, 0).cfg["feet_air_time_target"] == pytest.approx(0.30, abs=0.005)
+    assert WalkEnv("go2", 0, 0).cfg["feet_air_time_target"] == pytest.approx(0.385, abs=0.005)
