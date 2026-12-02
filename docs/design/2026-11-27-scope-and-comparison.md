@@ -53,6 +53,35 @@ MLP) is kept as optional steps. **Neighbours only versus central** is the pair t
 No cameras. Sensors: joint angles and speeds (and loads where the model has them), an IMU on the body (and on each
 part where the robot has one), foot contact for legged robots.
 
+**One task across sizes, scaled to each robot's command range** (added 2026-11-30, #25). The walking task is the same
+on every quadruped in dimensionless terms, so that the size series differs only in the robot. Each robot has its own
+command ranges (erg's are those of its own task at the pinned commit: 0.23 m/s forward, 0.12 m/s sideways,
+0.8 rad/s yaw). Three settings follow the range, with the values of A2 and Go2 (legged_gym's) as the reference:
+
+- the small-command threshold, below which (vx, vy) is set to zero, is 0.2 of the largest forward command (#52);
+- the evaluation commands are scaled per component by the ratio of the robot's largest command to A2's (#52);
+- the widths of the tracking reward terms, `exp(-err² / σ)`, scale with the square of the largest command: forward
+  for the linear term, yaw for the yaw term. Standing still at the largest command then earns exp(−4) of the linear
+  term and exp(−1) of the yaw term on every robot. With A2's width (0.25 (m/s)²), standing would earn 81 % of the
+  linear term at erg's size, and the size effect would mix with how much the reward tells walking from standing.
+
+A2 and Go2 keep legged_gym's values for these three, and their rewards are unchanged by them bit for bit.
+
+One setting follows the robot's **time unit** t₀ = √(h/g), with h the hip height (added 2026-11-30, #25; see
+`docs/research/2026-11-30-dynamic-similarity-across-sizes.md`):
+
+- the feet-air-time target is 0.5 s × t₀ / t₀(A2): 0.5 s on A2, about 0.39 s on Go2 and 0.30 s on erg's robot. With
+  0.5 s everywhere, erg's robot would be asked for swings of about 4 t₀ against 2.4 t₀ on A2, which rewards slow, high
+  steps on the smallest robot. **This changes Go2's reward** (A2's is unchanged bit for bit). Any Go2 result trained
+  with the 0.5 s target was made under the earlier task.
+
+The commanded speeds are not dynamically similar: at the largest forward command the Froude number v²/(g h) is 0.036
+on erg's robot, 0.42 on Go2 and 0.25 on A2. The task is not changed for this; each robot's Froude number is reported
+next to E1 and T3.
+
+erg's own task (its reward, gait clock and actions) stays erg's; gauss's results at erg's size are checked against
+erg's simulator, not against erg's task.
+
 gauss does not claim that split control is better than central control, or than GPU-based computing. The measured
 differences, including where split control is worse, are the result.
 
@@ -158,7 +187,7 @@ it is reported as "no difference shown". (Same rule as erg and the 2026-11-26 re
 | Fast whole-body motion | split worse: parts see each other at least one control step late |
 | Message delay and loss | split degrades; the central form has no messages |
 | Total computation and communication of the whole robot | split may be larger than central |
-| Training | split may need more steps (more agents sharing one reward) |
+| Training (environment steps to Q) | split may need as many steps as central or more (more agents sharing one reward). This is the outcome that would refute T1 in the expected differences, which expects fewer; it is reported with the same weight. Reworded 2026-11-27 (#39, coordinator's answer) |
 | Arm accuracy | per-joint control may be less accurate at the end of a long chain |
 
 ## Order of work and the report of 2027-02-21
@@ -166,7 +195,7 @@ it is reported as "no difference shown". (Same rule as erg and the 2026-11-26 re
 | Stage | Content | Target |
 |---|---|---|
 | 0 | This record and the revised expected differences; pena-meta proposals | December 2026 |
-| 1 | erg's size: central and neighbours-only, 5 seeds each; checked against erg's simulator; M1, M2, M5 | by early February 2027 |
+| 1 | erg's size: central and neighbours-only, 5 seeds each, and the "all parts" rung, 5 seeds (#39, #42); checked against erg's simulator; M1, M2, M5 | by early February 2027 |
 | 2 | Go2 and A2: the same | after stage 1 |
 | 3 | Robot arm | after stage 2 |
 | 4 | Humanoid | if the budget allows |

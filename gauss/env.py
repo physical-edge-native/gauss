@@ -31,6 +31,8 @@ Deterministic: each env draws everything from its own numpy Generator seeded by 
 """
 from __future__ import annotations
 
+import math
+
 import mujoco
 import numpy as np
 
@@ -47,8 +49,9 @@ CONFIG = {
     "init_joint_noise": 0.1,  # rad, uniform
     "init_vel_noise": 0.1,  # m/s and rad/s on the base, uniform
     "tilt_limit_cos": 0.5,  # terminate when the base's up axis is more than 60 deg from vertical
-    "tracking_sigma": 0.25,
-    "feet_air_time_target": 0.5,  # s
+    "tracking_sigma": 0.25,  # (m/s)^2, width of the linear tracking term
+    "tracking_sigma_yaw": 0.25,  # (rad/s)^2, width of the yaw tracking term
+    "feet_air_time_target": 0.5,  # s, for A2; scaled per robot in ROBOT_CONFIG
     "form": "central",  # or "split"
     "obs_foot_contact": False,  # central form: add foot contact (4) to the observation (equal sensors to split)
     "msg_loss": 0.0,  # split form: probability that a message is lost
@@ -58,6 +61,37 @@ CONFIG = {
 }
 
 LEGS = ("FL", "FR", "RR", "RL")  # ring order: front-left, front-right, hind-right, hind-left
+# Leg prefixes in the models that name the hind legs differently (erg: H for hind), mapped to LEGS.
+LEG_ALIASES = {"HR": "RR", "HL": "RL"}
+# Settings that differ per robot, applied over CONFIG unless the caller sets them.
+# erg: erg's command ranges (erg/env.py COMMAND_MAX at the pinned commit: 0.23 m/s, 0.12 m/s, 0.8 rad/s), and the
+# small-command threshold scaled with the forward range (0.2 of the largest forward speed, as for A2 and Go2), so
+# that most of erg's commands are not set to zero (with 0.2 m/s, 81 % of them would be).
+# The tracking widths are scaled with the square of the largest command (forward for the linear term, yaw for the
+# yaw term), so that standing still at the largest command earns the same share of the tracking reward as on A2 and
+# Go2 (exp(-4) linear, exp(-1) yaw). With 0.25 (m/s)^2, standing would earn 81 % of the linear term at erg's size.
+def _scaled_widths(ranges: dict) -> dict:
+    base = CONFIG["command_ranges"]
+    return {"tracking_sigma": CONFIG["tracking_sigma"] * (ranges["vx"][1] / base["vx"][1]) ** 2,
+            "tracking_sigma_yaw": CONFIG["tracking_sigma_yaw"] * (ranges["yaw"][1] / base["yaw"][1]) ** 2}
+
+
+# Hip height h (m): mean height of the thigh joints above the floor in the settled standing pose (WalkEnv.qpos0),
+# measured with MuJoCo 4.0.1 at the pinned model commits (a test checks it to 1 mm). The feet-air-time target scales
+# with the time unit t0 = sqrt(h / g), with A2 as the reference (legged_gym's 0.5 s), so that every robot is asked
+# for the same swing time in units of t0 (docs/research/2026-11-30-dynamic-similarity-across-sizes.md).
+HIP_HEIGHT = {"a2": 0.412, "go2": 0.244, "erg": 0.151}
+
+
+def _scaled_air_time(robot: str) -> dict:
+    return {"feet_air_time_target": CONFIG["feet_air_time_target"] * math.sqrt(HIP_HEIGHT[robot] / HIP_HEIGHT["a2"])}
+
+
+_ERG_RANGES = {"vx": (-0.23, 0.23), "vy": (-0.12, 0.12), "yaw": (-0.8, 0.8)}
+ROBOT_CONFIG = {"erg": {"command_ranges": _ERG_RANGES,
+                        "small_command_to_zero": 0.2 * 0.23 / CONFIG["command_ranges"]["vx"][1],
+                        **_scaled_widths(_ERG_RANGES), **_scaled_air_time("erg")},
+                "go2": _scaled_air_time("go2")}
 N_LEGS = 4
 LEG_JOINTS = 3
 MSG_LEARNED = 4  # learned values in each message
@@ -70,7 +104,7 @@ LEG_ACT = LEG_JOINTS + MSG_LEARNED  # 7
 # Weights; the reward per step is sum(weight * term * dt), then clipped at 0.
 REWARD_WEIGHTS = {
     "tracking_lin_vel": 1.0,  # exp(-|v_xy,cmd - v_xy|^2 / sigma)
-    "tracking_ang_vel": 0.5,  # exp(-(yaw_cmd - w_z)^2 / sigma)
+    "tracking_ang_vel": 0.5,  # exp(-(yaw_cmd - w_z)^2 / sigma_yaw)
     "lin_vel_z": -2.0,  # v_z^2
     "ang_vel_xy": -0.05,  # w_x^2 + w_y^2
     "torques": -1e-5,  # sum tau^2
@@ -85,7 +119,7 @@ class WalkEnv:
     def __init__(self, robot: str = "a2", seed: int = 0, env_id: int = 0, config=None, weights=None, model=None):
         """``model``: a compiled ``sim.build_model(robot)`` to share between envs in one process (the
         compiled A2 model takes about 250 MB of memory, one MjData about 1 MB)."""
-        self.cfg = dict(CONFIG, **(config or {}))
+        self.cfg = {**CONFIG, **ROBOT_CONFIG.get(robot, {}), **(config or {})}
         self.w = dict(REWARD_WEIGHTS, **(weights or {}))
         m = model if model is not None else sim.build_model(robot)
         self.robot, self.m, self.d = robot, m, mujoco.MjData(m)
@@ -101,9 +135,10 @@ class WalkEnv:
         self.d.ctrl[:] = self.stand
         self.max_steps = int(round(self.cfg["episode_s"] / self.dt))
         self.resample_every = int(round(self.cfg["command_resample_s"] / self.dt))
-        # Body classes for contacts with the floor: feet (sphere geoms on the calves) and fall bodies.
+        # Body classes for contacts with the floor: feet (sphere geoms on the lower legs) and fall bodies.
         self.floor = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, "floor")
-        calf_bodies = [b for b in range(m.nbody) if m.body(b).name.endswith("_calf")]
+        foot_suffix = "_" + sim.FOOT_BODY[robot]
+        calf_bodies = [b for b in range(m.nbody) if m.body(b).name.endswith(foot_suffix)]
         self.foot_geoms = np.array(
             [g for b in calf_bodies for g in range(m.ngeom)
              if m.geom_bodyid[g] == b and m.geom_type[g] == mujoco.mjtGeom.mjGEOM_SPHERE and m.geom_contype[g]])
@@ -111,7 +146,7 @@ class WalkEnv:
         fall_body = np.zeros(m.nbody, bool)
         for b in range(1, m.nbody):
             name = m.body(b).name
-            fall_body[b] = not name.endswith("_calf")  # base, hips, thighs
+            fall_body[b] = not name.endswith(foot_suffix)  # base, hips, thighs
         self.fall_geom = fall_body[m.geom_bodyid]
         self.foot_index = -np.ones(m.ngeom, int)
         self.foot_index[self.foot_geoms] = np.arange(4)
@@ -122,10 +157,11 @@ class WalkEnv:
         self.qpos0[3:7] = (1, 0, 0, 0)
         self.rng = np.random.default_rng(np.random.SeedSequence([seed, env_id]))
         # Legs: actuator indices of each leg's joints and the index of its foot in _contacts(), in LEGS order.
-        prefix = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j).split("_")[0] for j in jids]
+        leg_of = lambda name: LEG_ALIASES.get(name.split("_")[0], name.split("_")[0])  # noqa: E731
+        prefix = [leg_of(mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j)) for j in jids]
         self.leg_act = np.array([[i for i in range(self.nu) if prefix[i] == leg] for leg in LEGS])
         assert self.leg_act.shape == (N_LEGS, LEG_JOINTS), prefix
-        foot_leg = [m.body(m.geom_bodyid[g]).name.split("_")[0] for g in self.foot_geoms]
+        foot_leg = [leg_of(m.body(m.geom_bodyid[g]).name) for g in self.foot_geoms]
         self.leg_foot = np.array([foot_leg.index(leg) for leg in LEGS])
         # Foot contact in actuator leg order (the order of the legs' joints in the whole-body observation).
         self.act_leg_foot = np.array([self.leg_foot[LEGS.index(prefix[i])] for i in range(0, self.nu, LEG_JOINTS)])
@@ -284,10 +320,9 @@ class WalkEnv:
 
         lin_err2 = float(np.sum((self.command[0:2] - v_body[0:2]) ** 2))
         yaw_err2 = float((self.command[2] - w_body[2]) ** 2)
-        sig = c["tracking_sigma"]
         terms = {
-            "tracking_lin_vel": np.exp(-lin_err2 / sig),
-            "tracking_ang_vel": np.exp(-yaw_err2 / sig),
+            "tracking_lin_vel": np.exp(-lin_err2 / c["tracking_sigma"]),
+            "tracking_ang_vel": np.exp(-yaw_err2 / c["tracking_sigma_yaw"]),
             "lin_vel_z": v_body[2] ** 2,
             "ang_vel_xy": w_body[0] ** 2 + w_body[1] ** 2,
             "torques": float(np.sum(d.actuator_force ** 2)),

@@ -18,13 +18,20 @@ import numpy as np
 import torch
 
 from . import machine
-from .env import WalkEnv
+from .env import CONFIG, WalkEnv
 from .train import make_model
 
-# (vx m/s, vy m/s, yaw rate rad/s)
+# (vx m/s, vy m/s, yaw rate rad/s) for A2 and Go2, whose command ranges are env.CONFIG's. For a robot with other
+# ranges (erg) each component is scaled by the ratio of the robot's largest positive command to CONFIG's.
 COMMANDS = [(0.0, 0.0, 0.0), (0.3, 0.0, 0.0), (0.5, 0.0, 0.0), (0.8, 0.0, 0.0), (1.0, 0.0, 0.0),
             (-0.4, 0.0, 0.0), (0.0, 0.3, 0.0), (0.0, 0.0, 0.5)]
 SETTLE_S = 1.0  # tracking error is measured after this much time in each episode
+
+
+def commands_for(cfg: dict) -> list[tuple[float, float, float]]:
+    """COMMANDS scaled to the command ranges in `cfg` (unchanged for CONFIG's ranges)."""
+    scale = [cfg["command_ranges"][k][1] / CONFIG["command_ranges"][k][1] for k in ("vx", "vy", "yaw")]
+    return [tuple(round(c * f, 6) for c, f in zip(cmd, scale)) for cmd in COMMANDS]
 
 
 def evaluate(path: str, seconds: float = 10.0, seed: int = 123, robot: str | None = None) -> dict:
@@ -41,7 +48,7 @@ def evaluate(path: str, seconds: float = 10.0, seed: int = 123, robot: str | Non
     ac.load_state_dict(s["model"])
     settle = int(round(SETTLE_S / env.dt))
     rows = []
-    for cmd in COMMANDS:
+    for cmd in commands_for(env.cfg):
         command = np.array(cmd, float)
         env.reset()
         env.command = command.copy()

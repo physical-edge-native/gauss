@@ -17,10 +17,34 @@ the wording follows erg.
 - **Split (neighbours only)**: one controller per leg (quadrupeds), per joint (arm) or per limb (humanoid), seeing its
   own part's sensors, the command and the values from its neighbours in the body.
 - **Central**: one multilayer perceptron that sees every sensor.
-- The rest of the ladder (no messages, all parts, body-structured central model) where the budget allows.
+- **All parts** (erg's size only, decided in #39): as neighbours only, but each leg receives messages from all three
+  other legs. Run at the width at which neighbours only reaches Q, with 5 seeds.
+- The rest of the ladder (no messages, body-structured central model, and all parts on the other robots) where the
+  budget allows.
 
 Robots: erg's size, Go2 size, A2 size (quadrupeds, 12 joints each), a robot arm (6–7 joints), a humanoid (19–29
 joints). Same model, sensors, command, reward, evaluation and training budget for both forms, at least 5 seeds each.
+
+## Training setup shared by both forms
+
+Added 2026-11-27 (#38) by an AI assistant. This section describes what `gauss/train.py` and `gauss/env.py` do on main
+and changes no expectation. Published comparisons of split and central control differ in these choices
+([prior work](../research/2026-11-27-prior-work-split-control.md)), so they are stated here.
+
+- **One algorithm and one critic.** Both forms are trained with the same PPO. The critic is one network on the
+  whole-body observation, the same in both forms, and is used only in training ("centralized training, decentralized
+  execution"). Only the actors would run on the robot.
+- **Split form: one actor shared by the four legs.** Each leg applies the same actor network to its own observation,
+  which includes a one-hot leg identifier. The robot's log probability is the sum of the four legs', so PPO's ratio,
+  entropy and KL are the robot's, as in the central form and as in erg.
+- **Messages.** Each leg sends its foot contact and its learned values (clipped) to its two neighbours: the other leg at
+  the same end of the body and the other leg on the same side. A message arrives one control step later than the
+  receiver's own sensors, plus any extra delay. Loss and delay are drawn from a seed per environment.
+- **What M1 counts.** Every controller holds its own copy of the shared actor, so the whole robot's parameters and
+  multiply-adds are four times one controller's. The critic and the action standard deviations are reported
+  separately as used in training only.
+- **Other robots.** On the arm and the humanoid the parts differ (joints along a chain; legs, arms and torso), so
+  whether controllers share weights is decided in the issue of each stage, before training.
 
 ## Rules already decided
 
@@ -59,7 +83,7 @@ carry. GPU boards are not measured.
 
 | # | Expectation | What is measured | Refuted if | Reported alongside |
 |---|---|---|---|---|
-| T1 | Split reaches Q with fewer environment steps (2026-11-26) | environment steps until Q is first reached, at the width used for both forms | central needs as few or fewer | the final quality of both forms at the end of the budget |
+| T1 | Split reaches Q with fewer environment steps (2026-11-26) | environment steps until Q is first reached, at the width used for both forms | central needs as few or fewer | the final quality of both forms at the end of the budget; the share of seeds that reach Q and the spread of the final quality over seeds (where Schilling et al. 2021 found their difference; added 2026-11-27, #39) |
 | T2 | Split needs fewer CPU hours to reach Q (2026-11-26) | CPU hours to the same point, on the same machine | not fewer | wall-clock time and the machine; computation per step of each form |
 | T3 | The advantage in T1 grows with size (2026-11-26, widened) | the ratio of T1 (split / central) at erg's size, Go2 size and A2 size | the ratio does not fall from erg's size to A2 size | each ratio with its spread |
 
@@ -86,6 +110,31 @@ carry. GPU boards are not measured.
 |---|---|---|---|---|
 | L1 | On the robots with the most joints (the humanoid), more split seeds reach Q than central seeds (per-leg policies learned where a central one did not converge: Sartoretti et al. 2019) | share of seeds that reach Q within the budget | the share is not higher | the share on every robot |
 | L2 | No expectation: sensitivity to the reward weights and the learning rate | Q reached or not, and steps to Q, under a small stated set of variations | — | — |
+
+## The "all parts" rung at erg's size
+
+Added 2026-11-27 (#42) before any stage 1 training, following the coordinator's answer in #39. It separates two
+reasons why split control could fall short of central control: **splitting the computation** (each controller sees
+only its own leg's sensors) and **limiting messages to neighbours** (information from the diagonal leg arrives a step
+later and only through another leg). Kurin et al. (ICLR 2021) found that, in their tasks, letting every part reach every
+other did better than message passing along the body's structure
+([prior work](../research/2026-11-27-prior-work-split-control.md)).
+
+| # | Expectation | What is measured | Refuted if | Reported alongside |
+|---|---|---|---|---|
+| A1 | On the erg-size quadruped, all parts and neighbours only differ little: the only leg added is the diagonal one, which neighbours only reaches in two control steps instead of one | final velocity-tracking error and falls per minute; environment steps to Q; share of seeds that reach Q | a difference between the two is shown in either direction on any of these | the gap between neighbours only and central on the same measures; bytes per control step per controller (3 messages instead of 2) and whether each controller still fits (M1) |
+
+How the result is read:
+
+- If neighbours only is shown worse than central, and all parts closes at least half of that gap, the gap is put down
+  to limiting messages to neighbours.
+- If all parts does not close half the gap, the gap is put down to splitting the computation.
+- If no gap between neighbours only and central is shown, A1 is reported, and the comparison says nothing about the
+  cause.
+
+A1 holds only at erg's size. On robots with longer chains (the arm, the humanoid), far parts are more than two steps
+apart, and the expectation may differ. It is written in the issue of each stage before that stage is trained, if
+the rung is run there.
 
 ## Other disadvantages recorded with the same weight
 
