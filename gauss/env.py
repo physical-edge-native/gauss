@@ -143,6 +143,10 @@ class WalkEnv:
         self.act_gain = m.actuator_gainprm[:, 0].copy()
         self.act_bias = m.actuator_biasprm[:, 0:3].copy()
         self.force_low = m.actuator_forcerange[:, 0].copy()
+        # MuJoCo clips the command to the control range first where an actuator has one (erg's servos do).
+        limited = m.actuator_ctrllimited.astype(bool)
+        self.ctrl_low = np.where(limited, m.actuator_ctrlrange[:, 0], -np.inf)
+        self.ctrl_high = np.where(limited, m.actuator_ctrlrange[:, 1], np.inf)
         self.d.qpos[self.qadr] = self.stand
         self.d.qpos[2] = sim.START_HEIGHT[robot]
         self.d.ctrl[:] = self.stand
@@ -228,7 +232,8 @@ class WalkEnv:
         length = self.act_gear * d.qpos[self.qadr]
         velocity = self.act_gear * d.qvel[self.vadr]
         b = self.act_bias
-        f = self.act_gain * d.ctrl + b[:, 0] + b[:, 1] * length + b[:, 2] * velocity
+        ctrl = np.clip(d.ctrl, self.ctrl_low, self.ctrl_high)
+        f = self.act_gain * ctrl + b[:, 0] + b[:, 1] * length + b[:, 2] * velocity
         return np.clip(f, self.force_low, self.force_limit)
 
     def _obs(self) -> np.ndarray:

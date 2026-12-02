@@ -76,6 +76,14 @@ measured (Dyne #156, erg), within half of the 20 ms control period. Until then o
 | E4 | There is a size or kind of robot from which the central policy that reaches Q no longer fits on one reference microcontroller, while the split controllers still do | "fits", for both forms on every robot | the central policy fits on every robot where it reaches Q (then the split form saves no computation on any robot here) | expected **not** to hold at erg's size: erg's central actor (6,784 parameters) already fits |
 | C1 | Communication per controller does not grow with the size of the robot (2026-11-26) | bytes per control step per controller, at each size | it grows | the totals for the whole robot |
 
+**Note on E4, added 2026-12-02 (#49).** Since joint load was added to the observation (#49), gauss's central policy
+at width 64 has 8,652 parameters (57 inputs → 64 → 64 → 12; 8,908 with foot contact), above the 8,192 limit. A split
+controller at width 64 has 6,983. At width 48 both forms fit. So at erg's size, whether the central policy fits
+depends on the width that reaches Q and on the exact inputs. The "Reported alongside" entry above, which quotes
+erg's own central actor (6,784 parameters, erg's inputs), is not gauss's policy. "Fits" is checked with the inputs
+actually used in each run (docs/research/2026-11-28-m1-widths-that-fit.md), and this is written down before the
+5-seed central runs (#58).
+
 The central policy's multiply-adds per second at the control rate are reported as the load one computer would have to
 carry. GPU boards are not measured.
 

@@ -45,30 +45,6 @@ def test_same_seed_gives_identical_observations(model):
     assert a.tobytes() != c.tobytes()
 
 
-@pytest.mark.parametrize("robot", ["erg", "a2", "go2"])
-def test_joint_loads_are_observed_within_limits(robot):
-    env = WalkEnv(robot, seed=2)
-    obs = env.reset()
-    for _ in range(25):  # 0.5 s standing
-        obs = env.step(np.zeros(env.act_dim))[0]
-    load = obs[9 + 2 * env.nu: 9 + 3 * env.nu]
-    assert np.all(np.abs(load) <= 1.0)
-    assert np.abs(load).max() > 0.01  # the legs carry the body
-
-
-@pytest.mark.parametrize("robot", ["erg", "a2", "go2"])
-def test_joint_load_matches_mujoco_force_for_the_current_state(robot):
-    import mujoco
-
-    env = WalkEnv(robot, seed=4)
-    env.reset()
-    rng = np.random.default_rng(0)
-    for _ in range(10):
-        env.step(rng.normal(0.0, 0.3, env.act_dim))
-    mujoco.mj_forward(env.m, env.d)  # actuator_force for the current state and command
-    np.testing.assert_allclose(env._actuator_force(), env.d.actuator_force, rtol=1e-9, atol=1e-9)
-
-
 def test_most_of_ergs_linear_commands_are_kept():
     """The small-command threshold is scaled to erg's ranges, so most drawn commands are not set to zero."""
     env = WalkEnv("erg", 0, 0)
@@ -125,3 +101,45 @@ def test_air_time_target_scales_with_each_robots_time_unit():
         assert env.cfg["feet_air_time_target"] == pytest.approx(0.5 * t0 / t0_a2)
     assert WalkEnv("erg", 0, 0).cfg["feet_air_time_target"] == pytest.approx(0.30, abs=0.005)
     assert WalkEnv("go2", 0, 0).cfg["feet_air_time_target"] == pytest.approx(0.385, abs=0.005)
+
+
+@pytest.mark.parametrize("robot", ["erg", "a2", "go2"])
+def test_joint_loads_are_observed_within_limits(robot):
+    env = WalkEnv(robot, seed=2)
+    obs = env.reset()
+    for _ in range(25):  # 0.5 s standing
+        obs = env.step(np.zeros(env.act_dim))[0]
+    load = obs[9 + 2 * env.nu: 9 + 3 * env.nu]
+    assert np.all(np.abs(load) <= 1.0)
+    assert np.abs(load).max() > 0.01  # the legs carry the body
+
+
+@pytest.mark.parametrize("robot", ["erg", "a2", "go2"])
+def test_joint_load_matches_mujoco_force_for_the_current_state(robot):
+    import mujoco
+
+    env = WalkEnv(robot, seed=4)
+    env.reset()
+    rng = np.random.default_rng(0)
+    for _ in range(10):
+        env.step(rng.normal(0.0, 0.3, env.act_dim))
+    mujoco.mj_forward(env.m, env.d)  # actuator_force for the current state and command
+    np.testing.assert_allclose(env._actuator_force(), env.d.actuator_force, rtol=1e-9, atol=1e-9)
+
+
+def test_joint_load_matches_mujoco_force_when_targets_leave_ergs_control_range():
+    """erg's servos have a control range; MuJoCo clips the target to it before computing the force, and so must the
+    observed load. Each joint is placed just inside its range and given a target just outside it, so the force is
+    not saturated and an unclipped computation would differ."""
+    import mujoco
+
+    env = WalkEnv("erg", seed=5)
+    env.reset()
+    lo, hi = env.m.actuator_ctrlrange[:, 0], env.m.actuator_ctrlrange[:, 1]
+    env.d.qpos[env.qadr] = hi - 0.02
+    env.d.qvel[:] = 0.0
+    env.d.ctrl[:] = hi + 0.05
+    mujoco.mj_forward(env.m, env.d)
+    f = env.d.actuator_force.copy()
+    assert np.all(np.abs(f) < 0.99 * env.force_limit)  # not saturated
+    np.testing.assert_allclose(env._actuator_force(), f, rtol=1e-9, atol=1e-9)
