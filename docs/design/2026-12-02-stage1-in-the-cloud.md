@@ -77,6 +77,14 @@ at erg's size ran at about 5,700 environment steps per second on 4 threads, and 
 within the estimate for stage 1. If the learning curves are still rising at 20 M, the budget is raised in the spec and
 the runs continue; Q is proposed only from curves that have levelled off.
 
+## After the central sweep: the split form's width search
+
+Added 2026-12-04 (#25). Q was fixed on 2026-12-04 ([record](../records/2026-12-04-erg-central-and-q.md)). The split
+form is trained one width at a time, from the smallest, with one spec per width: `sweeps/erg-split-16.json` first,
+then `erg-split-32.json` and so on, each written only if the width before it did not reach Q (fewer than 3 of 5
+seeds). The chunk runner is unchanged: `scripts/stage1-chunk.sh sweeps/erg-split-16.json 85`. At 20 M steps per seed
+this is about 5 CPU-hours of chunks per width if the split form runs at the central form's speed.
+
 ## Progress
 
 Each firing posts the sweep's `progress.md` (runs, updates, environment steps, CPU hours, latest tracking errors and
