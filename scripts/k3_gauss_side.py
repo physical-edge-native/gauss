@@ -15,7 +15,8 @@ each component of the mean velocity is within 20 % (erg.env.REACH_TOLERANCE) of 
 of COMMAND_MAX for that component, whichever is larger. Because no component of a command exceeds COMMAND_MAX, this
 is a fixed tolerance per component: 0.046 m/s forward, 0.024 m/s sideways, 0.16 rad/s turning.
 
-The per-command means are kept in the output, so that K3 can be re-computed under another reading without rerunning.
+A second, relative reading is reported beside it until erg answers (physical-edge-native/erg#163): 20 % of the
+commanded component, with a floor of 5 % of COMMAND_MAX. The per-command means are kept in the output, so that K3 can be re-computed under another reading without rerunning.
 This is not a pass or fail against erg: erg has no central result evaluated this way yet.
 """
 from __future__ import annotations
@@ -45,8 +46,19 @@ def draw_commands(seed: int, n: int = N_COMMANDS) -> np.ndarray:
     return np.array([rng.uniform(-COMMAND_MAX, COMMAND_MAX) for _ in range(n)])
 
 
+RELATIVE_FLOOR = 0.05  # of COMMAND_MAX, for the second (relative) reading
+
+
 def reached(command: np.ndarray, mean: np.ndarray, fell: bool) -> bool:
+    """gauss's provisional reading (a fixed tolerance per component)."""
     tol = REACH_TOLERANCE * np.maximum(np.abs(command), COMMAND_MAX)
+    return (not fell) and bool(np.all(np.abs(mean - command) <= tol))
+
+
+def reached_relative(command: np.ndarray, mean: np.ndarray, fell: bool) -> bool:
+    """Second reading, reported beside the first until erg answers (erg#163): 20 % of the commanded component, with a
+    floor of RELATIVE_FLOOR * COMMAND_MAX."""
+    tol = np.maximum(REACH_TOLERANCE * np.abs(command), RELATIVE_FLOOR * COMMAND_MAX)
     return (not fell) and bool(np.all(np.abs(mean - command) <= tol))
 
 
@@ -80,9 +92,12 @@ def run(path: str, commands: np.ndarray, env_seed: int = 123) -> dict:
                 break
         mean = np.mean(vel, axis=0)
         rows.append({"command": [round(float(x), 4) for x in cmd], "mean": [round(float(x), 4) for x in mean],
-                     "fell": fell, "reached": reached(cmd, mean, fell)})
+                     "fell": fell, "reached": reached(cmd, mean, fell),
+                     "reached_relative": reached_relative(cmd, mean, fell)})
     return {"checkpoint": path, "robot": s["robot"], "form": form, "update": s["update"], "env_steps": s["env_steps"],
-            "share_reached": sum(r["reached"] for r in rows) / len(rows), "falls": sum(r["fell"] for r in rows),
+            "share_reached": sum(r["reached"] for r in rows) / len(rows),
+            "share_reached_relative": sum(r["reached_relative"] for r in rows) / len(rows),
+            "falls": sum(r["fell"] for r in rows),
             "commands": rows}
 
 
@@ -96,14 +111,20 @@ def main(argv=None):
     runs = []
     for p in args.checkpoints:
         r = run(p, commands)
-        print(f"{p}: share reached {r['share_reached']:.2f}, falls {r['falls']}", flush=True)
+        print(f"{p}: share reached {r['share_reached']:.2f} (relative reading {r['share_reached_relative']:.2f}), "
+              f"falls {r['falls']}", flush=True)
         runs.append(r)
     shares = np.array([r["share_reached"] for r in runs])
+    rel = np.array([r["share_reached_relative"] for r in runs])
     res = {"reading": "gauss provisional: |mean - command| <= 0.2 * max(|command|, COMMAND_MAX) per component, no fall",
+           "reading_relative": "|mean - command| <= max(0.2 * |command|, 0.05 * COMMAND_MAX) per component, no fall",
            "command_seed": args.seed, "n_commands": len(commands), "seconds": REACH_SECONDS,
            "share_mean": float(shares.mean()), "share_std": float(shares.std(ddof=1)) if len(shares) > 1 else None,
+           "share_relative_mean": float(rel.mean()),
+           "share_relative_std": float(rel.std(ddof=1)) if len(rel) > 1 else None,
            "runs": runs, "machine": machine.describe()}
-    print(f"mean share reached {res['share_mean']:.3f}, std over seeds {res['share_std']}")
+    print(f"mean share reached {res['share_mean']:.3f} (std over seeds {res['share_std']}); relative reading "
+          f"{res['share_relative_mean']:.3f} (std {res['share_relative_std']})")
     if args.out:
         with open(args.out, "w") as f:
             json.dump(res, f, indent=1)

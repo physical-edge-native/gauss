@@ -25,22 +25,23 @@ side only. It is neither a pass nor a fail against erg.
 
 ## Result
 
-| seed | share reached | falls | misses |
-|---|---|---|---|
-| 0 | 1.00 | 0 | – |
-| 1 | 1.00 | 0 | – |
-| 2 | 0.99 | 1 | command (−0.21, 0.06, 0.18): fell |
-| 3 | 1.00 | 0 | – |
-| 4 | 0.99 | 0 | command (0.00, 0.01, 0.46): turned at 0.19 rad/s |
-| **mean** | **0.996** (std over seeds 0.005) | | |
+Both readings side by side, as the coordinator asked on #25, until erg answers (physical-edge-native/erg#163).
+**Neither is a pass or fail against erg.**
 
-The per-command means are in `2026-12-03-k3-gauss-side.json`, so K3 can be re-computed under another reading without
-rerunning.
+| seed | share reached, provisional reading (fixed tolerance) | share reached, relative reading | falls | misses under the provisional reading |
+|---|---|---|---|---|
+| 0 | 1.00 | 0.80 | 0 | – |
+| 1 | 1.00 | 0.95 | 0 | – |
+| 2 | 0.99 | 0.89 | 1 | command (−0.21, 0.06, 0.18): fell |
+| 3 | 1.00 | 0.83 | 0 | – |
+| 4 | 0.99 | 0.92 | 0 | command (0.00, 0.01, 0.46): turned at 0.19 rad/s |
+| **mean (std over seeds)** | **0.996 (0.005)** | **0.878 (0.062)** | | |
 
-## How much the reading matters
-
-The provisional reading is loose: it allows 0.16 rad/s of turning error even on a small turn command. For comparison
-only (this is **not** the agreed reading), a relative reading of 20 % of the command, with a floor of 5 % of
-`COMMAND_MAX` per component, gives shares of 0.80, 0.95, 0.89, 0.83 and 0.93 for seeds 0–4. Most of the misses under
-that reading are in turning, where the training curves were also still falling (comment on #25 proposing Q).
-erg has been asked for its own reading; if it differs, K3 is re-computed from the JSON.
+- **Relative reading:** each component within 20 % of the commanded value, with a floor of 5 % of `COMMAND_MAX`
+  (0.0115 m/s, 0.006 m/s, 0.04 rad/s), and no fall.
+- The provisional reading is loose: it allows 0.16 rad/s of turning error even on a small turn command. Most misses
+  under the relative reading are in turning, where the training curves were also still falling (the comment on #25
+  that proposes Q).
+- The per-command means and both verdicts are in `2026-12-03-k3-gauss-side.json`, so K3 can be re-computed under erg's
+  reading without rerunning.
+- Running the script a second time gave bit-identical per-command means on the same machine.
