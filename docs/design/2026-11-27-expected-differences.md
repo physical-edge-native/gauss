@@ -95,7 +95,8 @@ policies exist.
 
 **Reading of "within 20 %" (added 2026-12-03, coordinator's answer on #25).** erg defines its pass condition in
 words only, and a relative error is not meaningful for a component commanded near zero. The reading in the K3 row
-is gauss's provisional reading, not erg's pass condition; erg is asked to adopt it or give its own, and if erg's
+amounts to a fixed tolerance per component (no component of a command exceeds `COMMAND_MAX`): 0.046 m/s forward,
+0.024 m/s sideways, 0.16 rad/s turning. It is gauss's provisional reading, not erg's pass condition; erg is asked to adopt it or give its own, and if erg's
 reading differs, K3 is re-computed under erg's reading. Until erg has a central result evaluated the same way,
 gauss records only its own side, and K3 against erg is **pending**, neither passed nor failed.
 
