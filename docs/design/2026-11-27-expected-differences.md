@@ -69,6 +69,48 @@ smallest such width is the one reported. To save CPU time the search stops at th
 widths above it are trained only for the central baseline. The per-leg width erg uses (48) is in the list so that
 the two repositories can be compared.
 
+## Check against erg at erg's size (stage 1), written before comparing
+
+Added 2026-11-29 (#25) by an AI assistant, following the coordinator's answer of 2026-11-29 on #25. The check is a
+sanity check of gauss's simulation and training on erg's robot. It is not a comparison of results: erg's results
+remain erg's.
+
+**What is the same.** The robot model: erg's `models/quadruped.xml` at erg `7c2f070`, fetched by
+`gauss/models.py` and checked by SHA-256. Its own position servos and floor are used unchanged. Both repositories
+use MuJoCo 4.0.1, a physics step of 2 ms and a control period of 20 ms.
+
+**What differs (stated before comparing).** gauss runs one task on every robot. On erg's robot it therefore differs
+from erg's task:
+- no gait clock;
+- joint targets as offsets from the standing pose (× 0.25 rad) instead of absolute targets;
+- the gravity direction estimated from the orientation, instead of the raw accelerometer;
+- gauss's reward terms (legged_gym) instead of erg's.
+
+Commands are drawn from erg's ranges (±0.23 m/s, ±0.12 m/s, ±0.8 rad/s).
+
+| Level | What is compared | Tolerance | If it fails |
+|---|---|---|---|
+| K1. Simulation | From the same initial state, the same sequence of joint targets (1,000 control steps, 20 s, drawn from a seed) is run in gauss (`gauss.sim`, erg's model as fetched) and in erg's simulator at `7c2f070` | **bit-identical** `qpos` and `qvel` after every control step, on the same machine | a bug in gauss's loading of the model or in its stepping; nothing is compared further until it passes |
+| K2. Standing | The standing posture's numbers that erg computes (`erg.body_targets.standing` at `7c2f070`: centre-of-mass height, support rectangle, centre-of-mass offsets), computed on the model as gauss loads it | equal to erg's values to 1e-9 (relative) | as K1 |
+| K3. Walking, central policy | gauss's central policy at erg's size (5 seeds), evaluated with erg's pass condition (`erg.env.REACH_SECONDS`, `REACH_TOLERANCE`) under **gauss's provisional reading** of it: a command counts as reached if, after 10 s without a fall, each component of the mean velocity (forward, sideways, turn) is within 20 % of the commanded value, or within 20 % of `erg.env.COMMAND_MAX` for that component, whichever is larger; over 100 commands drawn with `erg.env.draw_command` | the share of commands reached is within **0.20** (absolute) of erg's central policy's share, mean over seeds on both sides; reported with both spreads | not a failure of either repository. It is reported, with the task differences above as the first suspects. If it cannot be read, the coordinator's fallback applies: run erg's task exactly in gauss (option (b) on #25) as a separate run |
+
+K1 and K2 are run by `scripts/check_against_erg.py`, not in CI, following the coordinator's answer of 2026-11-30
+on #25: it takes the path to an erg checkout at the pinned commit and writes a record to `docs/records/` with the
+erg and gauss commits, the MuJoCo version and the machine. CI does not fetch erg's code. Every pull request that
+moves the pin re-runs the script and adds a new record. K3 is run when both central
+policies exist.
+
+**Reading of "within 20 %" (added 2026-12-03, coordinator's answer on #25).** erg defines its pass condition in
+words only, and a relative error is not meaningful for a component commanded near zero. The reading in the K3 row
+amounts to a fixed tolerance per component (no component of a command exceeds `COMMAND_MAX`): 0.046 m/s forward,
+0.024 m/s sideways, 0.16 rad/s turning. It is gauss's provisional reading, not erg's pass condition; erg is asked to adopt it or give its own, and if erg's
+reading differs, K3 is re-computed under erg's reading. Until erg has a central result evaluated the same way,
+gauss records only its own side, and K3 against erg is **pending**, neither passed nor failed.
+
+If erg's central results at `7c2f070` are not final, K3 uses what erg has at that commit and is
+repeated later, as the scope record says. The tolerance of K3 is wide because the tasks differ: it can catch a
+broken setup (a policy that does not walk), not small differences.
+
 ## M1. Does the policy's computation fit on a group of microcontrollers? (the core measure)
 
 "Fits" follows the revised scope: within the parameter limit of the reference runtime (Dyne's `mlp-actor` on the
