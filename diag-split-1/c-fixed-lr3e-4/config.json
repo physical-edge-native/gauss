@@ -1,0 +1,136 @@
+{
+ "robot": "erg",
+ "seed": 0,
+ "form": "split",
+ "env": {
+  "episode_s": 20.0,
+  "command_resample_s": 5.0,
+  "command_ranges": {
+   "vx": [
+    -0.23,
+    0.23
+   ],
+   "vy": [
+    -0.12,
+    0.12
+   ],
+   "yaw": [
+    -0.8,
+    0.8
+   ]
+  },
+  "small_command_to_zero": 0.046000000000000006,
+  "action_scale": 0.25,
+  "action_clip": 4.0,
+  "obs_scales": {
+   "ang_vel": 0.25,
+   "dof_vel": 0.05,
+   "command": [
+    2.0,
+    2.0,
+    0.25
+   ]
+  },
+  "init_joint_noise": 0.1,
+  "init_vel_noise": 0.1,
+  "tilt_limit_cos": 0.5,
+  "tracking_sigma": 0.013225,
+  "tracking_sigma_yaw": 0.6400000000000001,
+  "feet_air_time_target": 0.30269822198393076,
+  "form": "split",
+  "obs_foot_contact": true,
+  "msg_loss": 0.0,
+  "msg_delay": 0,
+  "msg_jitter": 0,
+  "msg_clip": 1.0
+ },
+ "reward_weights": {
+  "tracking_lin_vel": 1.0,
+  "tracking_ang_vel": 0.5,
+  "lin_vel_z": -2.0,
+  "ang_vel_xy": -0.05,
+  "torques": -1e-05,
+  "dof_acc": -2.5e-07,
+  "action_rate": -0.01,
+  "feet_air_time": 1.0,
+  "termination": 0.0
+ },
+ "ppo": {
+  "num_envs": 512,
+  "num_workers": 4,
+  "steps_per_env": 24,
+  "hidden": [
+   32,
+   32
+  ],
+  "critic_hidden": [
+   256,
+   128,
+   64
+  ],
+  "activation": "elu",
+  "init_noise_std": 1.0,
+  "msg_init_noise_std": 0.1,
+  "msg_in_entropy": false,
+  "gamma": 0.99,
+  "lam": 0.95,
+  "epochs": 5,
+  "minibatches": 4,
+  "clip": 0.2,
+  "value_coef": 1.0,
+  "entropy_coef": 0.01,
+  "lr": 0.0003,
+  "schedule": "fixed",
+  "desired_kl": 0.01,
+  "max_grad_norm": 1.0,
+  "checkpoint_every": 50,
+  "form": "split"
+ },
+ "obs_dim": 205,
+ "act_dim": 28,
+ "critic_obs_dim": 61,
+ "computation": {
+  "controllers": 4,
+  "per_controller": {
+   "layers": [
+    36,
+    32,
+    32,
+    7
+   ],
+   "params": 2471,
+   "macs": 2400
+  },
+  "robot": {
+   "params": 9884,
+   "macs": 9600,
+   "distinct_params": 2471
+  },
+  "message_values_sent_per_controller": 10,
+  "message_values_sent_robot": 40,
+  "critic_training_only": {
+   "layers": [
+    61,
+    256,
+    128,
+    64,
+    1
+   ],
+   "params": 57089,
+   "macs": 56640
+  }
+ },
+ "torch": "2.15.0+cpu",
+ "threads": 4,
+ "commit": "833569f4094d95993b4caf59c55f90bdd1453b04",
+ "machine": {
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "physical_cores": 4,
+  "threads": 4,
+  "memory_gib": 15.7,
+  "os": "Linux 6.18.44-fc-v1252",
+  "python": "3.13.18",
+  "mujoco": "4.0.1",
+  "numpy": "2.5.5"
+ }
+}

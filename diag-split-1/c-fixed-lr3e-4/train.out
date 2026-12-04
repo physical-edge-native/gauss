@@ -1,0 +1,33 @@
+# 2026-12-04T22:09:33+00:00 /tmp/claude-0/-home-user-gauss/036e3e5e-d8f0-55ee-81f3-33501cbf8d0a/scratchpad/venv/bin/python -m gauss.train --out .stage1-store/diag-split-1/c-fixed-lr3e-4 --resume --robot erg --form split --seed 0 --updates 300 --num-envs 512 --steps-per-env 24 --workers 4 --threads 4 --hidden 32,32 --foot-contact --schedule fixed --lr 3e-4 --minutes 85.0
+u1 steps=12288 wall=2s cpu=6.2 R=None L=None lin=0.1914 yaw=0.8774 fall=None vx=None lr=3.00e-04 std=0.4858 roll=1.613 upd=0.307
+u10 steps=122880 wall=17s cpu=59.6 R=None L=None lin=0.1958 yaw=0.8836 fall=None vx=None lr=3.00e-04 std=0.4736 roll=1.449 upd=0.305
+u20 steps=245760 wall=35s cpu=120.4 R=None L=None lin=0.1959 yaw=0.8679 fall=None vx=None lr=3.00e-04 std=0.4597 roll=1.317 upd=0.292
+u30 steps=368640 wall=52s cpu=179.4 R=None L=None lin=0.1944 yaw=0.8632 fall=None vx=None lr=3.00e-04 std=0.4462 roll=1.484 upd=0.277
+u40 steps=491520 wall=69s cpu=239.2 R=None L=None lin=0.1952 yaw=0.8516 fall=None vx=None lr=3.00e-04 std=0.4332 roll=1.419 upd=0.286
+u50 steps=614400 wall=87s cpu=299.3 R=None L=None lin=0.1876 yaw=0.8416 fall=None vx=None lr=3.00e-04 std=0.4193 roll=1.455 upd=0.266
+u60 steps=737280 wall=105s cpu=360.9 R=None L=None lin=0.187 yaw=0.8063 fall=None vx=None lr=3.00e-04 std=0.4091 roll=1.397 upd=0.283
+u70 steps=860160 wall=123s cpu=422.0 R=None L=None lin=0.186 yaw=0.8024 fall=None vx=None lr=3.00e-04 std=0.3972 roll=1.466 upd=0.34
+u80 steps=983040 wall=140s cpu=482.4 R=None L=None lin=0.1824 yaw=0.7815 fall=None vx=None lr=3.00e-04 std=0.386 roll=1.408 upd=0.278
+u90 steps=1105920 wall=157s cpu=543.2 R=4.95 L=1000.0 lin=0.179 yaw=0.7554 fall=0.0 vx=None lr=3.00e-04 std=0.3754 roll=1.455 upd=0.267
+u100 steps=1228800 wall=175s cpu=605.6 R=None L=None lin=0.1712 yaw=0.7507 fall=None vx=None lr=3.00e-04 std=0.365 roll=1.474 upd=0.306
+u110 steps=1351680 wall=193s cpu=668.5 R=None L=None lin=0.1719 yaw=0.7421 fall=None vx=None lr=3.00e-04 std=0.3541 roll=1.46 upd=0.291
+u120 steps=1474560 wall=211s cpu=731.6 R=None L=None lin=0.1685 yaw=0.6958 fall=None vx=None lr=3.00e-04 std=0.3465 roll=1.783 upd=0.312
+u130 steps=1597440 wall=229s cpu=794.4 R=2.333 L=1000.0 lin=0.1687 yaw=0.6971 fall=0.0 vx=None lr=3.00e-04 std=0.3365 roll=1.52 upd=0.288
+u140 steps=1720320 wall=247s cpu=857.6 R=None L=None lin=0.1618 yaw=0.6593 fall=None vx=None lr=3.00e-04 std=0.3294 roll=1.609 upd=0.268
+u150 steps=1843200 wall=265s cpu=920.6 R=None L=None lin=0.1616 yaw=0.6746 fall=None vx=None lr=3.00e-04 std=0.3227 roll=1.574 upd=0.27
+u160 steps=1966080 wall=283s cpu=984.2 R=None L=None lin=0.1613 yaw=0.6571 fall=None vx=None lr=3.00e-04 std=0.3164 roll=1.396 upd=0.289
+u170 steps=2088960 wall=301s cpu=1046.8 R=None L=None lin=0.1672 yaw=0.655 fall=None vx=None lr=3.00e-04 std=0.3066 roll=1.451 upd=0.291
+u180 steps=2211840 wall=319s cpu=1110.0 R=None L=None lin=0.1599 yaw=0.641 fall=None vx=None lr=3.00e-04 std=0.2994 roll=1.472 upd=0.311
+u190 steps=2334720 wall=337s cpu=1173.8 R=None L=None lin=0.1584 yaw=0.6096 fall=None vx=None lr=3.00e-04 std=0.2935 roll=1.553 upd=0.304
+u200 steps=2457600 wall=356s cpu=1239.2 R=None L=None lin=0.1616 yaw=0.6083 fall=None vx=None lr=3.00e-04 std=0.2878 roll=1.505 upd=0.311
+u210 steps=2580480 wall=374s cpu=1303.6 R=None L=None lin=0.1524 yaw=0.6 fall=None vx=None lr=3.00e-04 std=0.2807 roll=1.507 upd=0.3
+u220 steps=2703360 wall=392s cpu=1365.4 R=8.143 L=1000.0 lin=0.1573 yaw=0.5895 fall=0.0 vx=None lr=3.00e-04 std=0.2746 roll=1.446 upd=0.282
+u230 steps=2826240 wall=410s cpu=1427.3 R=None L=None lin=0.1521 yaw=0.5681 fall=None vx=None lr=3.00e-04 std=0.2696 roll=1.406 upd=0.31
+u240 steps=2949120 wall=428s cpu=1489.4 R=5.412 L=1000.0 lin=0.1535 yaw=0.549 fall=0.0 vx=None lr=3.00e-04 std=0.2633 roll=1.54 upd=0.261
+u250 steps=3072000 wall=445s cpu=1550.2 R=8.494 L=1000.0 lin=0.1539 yaw=0.5486 fall=0.0 vx=None lr=3.00e-04 std=0.2565 roll=1.458 upd=0.247
+u260 steps=3194880 wall=462s cpu=1609.9 R=None L=None lin=0.1542 yaw=0.5431 fall=None vx=None lr=3.00e-04 std=0.2494 roll=1.374 upd=0.249
+u270 steps=3317760 wall=479s cpu=1668.9 R=None L=None lin=0.1526 yaw=0.5354 fall=None vx=None lr=3.00e-04 std=0.2446 roll=1.569 upd=0.237
+u280 steps=3440640 wall=497s cpu=1729.4 R=None L=None lin=0.1513 yaw=0.5427 fall=None vx=None lr=3.00e-04 std=0.2417 roll=1.537 upd=0.276
+u290 steps=3563520 wall=516s cpu=1792.1 R=None L=None lin=0.1518 yaw=0.5289 fall=None vx=None lr=3.00e-04 std=0.2379 roll=1.361 upd=0.266
+u300 steps=3686400 wall=533s cpu=1852.0 R=None L=None lin=0.1484 yaw=0.5239 fall=None vx=None lr=3.00e-04 std=0.2311 roll=1.535 upd=0.256
+done 300 3686400 c9e36cfd19d8d264
