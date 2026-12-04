@@ -85,6 +85,10 @@ then `erg-split-32.json` and so on, each written only if the width before it did
 seeds). The chunk runner is unchanged: `scripts/stage1-chunk.sh sweeps/erg-split-16.json 85`. At 20 M steps per seed
 this is about 5 CPU-hours of chunks per width if the split form runs at the central form's speed.
 
+A width is settled as soon as its outcome is certain: once 3 of its 5 seeds have finished without reaching Q, the
+remaining seeds are not run and the next width starts. Width 16 was settled this way on 2026-12-04 (seeds 0, 1 and 2
+missed Q; seeds 3 and 4 were not run), and `sweeps/erg-split-32.json` followed.
+
 ## Progress
 
 Each firing posts the sweep's `progress.md` (runs, updates, environment steps, CPU hours, latest tracking errors and
