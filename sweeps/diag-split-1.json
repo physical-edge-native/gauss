@@ -1,0 +1,12 @@
+{
+ "note": "Diagnostic runs, not results (#25, coordinator 2026-12-04): why the split form stays at the standing-still error. Width 32 x 32, seed 0, 300 updates each, one change at a time against erg-split-32x32-s0 (whose first 300 updates are the reference): (b) entropy bonus 0; (c) a fixed learning rate of 3e-4 instead of the adaptive schedule; (d) an initial joint noise of 0.5 instead of 1.0. Never reported as G1-R numbers.",
+ "budget_env_steps": 3686400,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": ["--foot-contact"],
+ "runs": [
+  {"robot": "erg", "form": "split", "hidden": [32, 32], "seed": 0, "args": ["--entropy-coef", "0"], "name": "b-entropy0"},
+  {"robot": "erg", "form": "split", "hidden": [32, 32], "seed": 0, "args": ["--schedule", "fixed", "--lr", "3e-4"], "name": "c-fixed-lr3e-4"},
+  {"robot": "erg", "form": "split", "hidden": [32, 32], "seed": 0, "args": ["--init-noise-std", "0.5"], "name": "d-noise0.5"}
+ ]
+}

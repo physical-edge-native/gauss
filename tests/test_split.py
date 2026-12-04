@@ -113,3 +113,21 @@ def test_message_noise_starts_small_and_has_no_entropy_bonus():
     assert torch.allclose(std[:LEG_JOINTS], torch.ones(LEG_JOINTS))
     assert torch.allclose(std[LEG_JOINTS:], torch.full((LEG_ACT - LEG_JOINTS,), train.PPO["msg_init_noise_std"]))
     assert train.PPO["msg_in_entropy"] is False
+
+
+def test_ppo_overrides_for_diagnostic_runs(tmp_path):
+    """#25: --entropy-coef, --lr, --schedule and --init-noise-std given at their defaults change nothing, and given
+    other values they reach the run's settings and its first noise."""
+    import json
+
+    default = _run(tmp_path / "default", 0, 2)
+    p = train.PPO
+    same = _run(tmp_path / "same", 0, 2, "--entropy-coef", str(p["entropy_coef"]), "--lr", str(p["lr"]),
+                "--schedule", p["schedule"], "--init-noise-std", str(p["init_noise_std"]))
+    assert same == default
+    _run(tmp_path / "diag", 0, 1, "--entropy-coef", "0", "--lr", "3e-4", "--schedule", "fixed",
+         "--init-noise-std", "0.5")
+    hp = torch.load(tmp_path / "diag" / "last.pt", weights_only=False)["hp"]
+    assert (hp["entropy_coef"], hp["lr"], hp["schedule"], hp["init_noise_std"]) == (0.0, 3e-4, "fixed", 0.5)
+    rec = json.loads((tmp_path / "diag" / "log.jsonl").read_text().splitlines()[0])
+    assert rec["lr"] == 3e-4 and 0.4 < rec["std_joints"] < 0.6

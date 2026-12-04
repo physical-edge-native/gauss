@@ -198,6 +198,13 @@ def main(argv=None):
     ap.add_argument("--msg-delay", type=int, default=0, help="split form: extra message delay in control steps")
     ap.add_argument("--msg-jitter", type=int, default=0,
                     help="split form: a uniform integer in 0..this many control steps added to the delay")
+    # Overrides of PPO settings, for diagnostic runs only (#25); the defaults leave every run unchanged.
+    ap.add_argument("--entropy-coef", type=float, default=None, help=f"default {PPO['entropy_coef']}")
+    ap.add_argument("--lr", type=float, default=None, help=f"starting learning rate, default {PPO['lr']}")
+    ap.add_argument("--schedule", choices=("adaptive", "fixed"), default=None,
+                    help=f"learning-rate schedule, default {PPO['schedule']}")
+    ap.add_argument("--init-noise-std", type=float, default=None,
+                    help=f"initial action noise of the joint targets, default {PPO['init_noise_std']}")
     args = ap.parse_args(argv)
     if args.hidden is None:
         hidden = list(PPO["hidden"] if args.form == "central" else PPO["split_hidden"])
@@ -206,6 +213,9 @@ def main(argv=None):
     hp = dict(PPO, num_envs=args.num_envs, num_workers=args.workers, steps_per_env=args.steps_per_env,
               form=args.form, hidden=hidden)
     del hp["split_hidden"]
+    for key in ("entropy_coef", "lr", "schedule", "init_noise_std"):
+        if getattr(args, key) is not None:
+            hp[key] = getattr(args, key)
     env_cfg = env_config(args.robot, form=args.form, obs_foot_contact=args.foot_contact, msg_loss=args.msg_loss,
                          msg_delay=args.msg_delay, msg_jitter=args.msg_jitter)
     os.makedirs(args.out, exist_ok=True)
@@ -228,7 +238,8 @@ def main(argv=None):
         s = torch.load(ckpt, weights_only=False)
         if s["robot"] != args.robot or s["seed"] != args.seed:
             raise SystemExit(f"{ckpt} is for robot {s['robot']}, seed {s['seed']}")
-        same = ("form", "hidden", "critic_hidden", "num_envs", "steps_per_env")  # the number of workers may change
+        same = ("form", "hidden", "critic_hidden", "num_envs", "steps_per_env", "entropy_coef", "schedule",
+                "init_noise_std")  # the number of workers may change
         if args.form == "split":
             same += ("msg_init_noise_std", "msg_in_entropy")
         if any(s["hp"].get(k) != hp[k] for k in same) or s["env_config"] != env_cfg:
