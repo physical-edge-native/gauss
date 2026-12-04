@@ -1,0 +1,8 @@
+{
+ "note": "Stage 1 (#25): the width search of the neighbours-only split form at erg's size, first width (16 x 16 per leg), 5 seeds, the same budget, sensors and runner as erg-central.json. Q (option A, maintainer 2026-12-04): training lin_vel_err <= 0.035, yaw_rate_err <= 0.22, fall_rate <= 0.05, held 20 updates. A width reaches Q when at least 3 of its 5 seeds do; the search goes up (32, 48, 64, 128, 256) only while it does not (docs/design/2026-11-27-expected-differences.md).",
+ "budget_env_steps": 20000000,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": ["--foot-contact"],
+ "grid": {"robot": ["erg"], "form": ["split"], "hidden": [[16, 16]], "seed": [0, 1, 2, 3, 4]}
+}
