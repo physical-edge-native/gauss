@@ -1,0 +1,10 @@
+{
+ "note": "Diagnostic run, not a result (#25, coordinator 2026-12-04, option 4): the split form at width 32, seed 0, 300 updates, with the command scaled by (8, 8, 0.25) in the observation instead of (2, 2, 0.25), so that erg's largest forward command (0.23 m/s) gives about 1.8, close to A2's 2.0. Compared with the first 300 updates of erg-split-32x32-s0. Never reported as a G1-R number.",
+ "budget_env_steps": 3686400,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": ["--foot-contact"],
+ "runs": [
+  {"robot": "erg", "form": "split", "hidden": [32, 32], "seed": 0, "args": ["--command-obs-scale", "8,8,0.25"], "name": "g-command-scale8"}
+ ]
+}

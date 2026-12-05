@@ -198,6 +198,20 @@ def main(argv=None):
     ap.add_argument("--msg-delay", type=int, default=0, help="split form: extra message delay in control steps")
     ap.add_argument("--msg-jitter", type=int, default=0,
                     help="split form: a uniform integer in 0..this many control steps added to the delay")
+    # Overrides of PPO settings, for diagnostic runs only (#25); the defaults leave every run unchanged.
+    ap.add_argument("--entropy-coef", type=float, default=None, help=f"default {PPO['entropy_coef']}")
+    ap.add_argument("--lr", type=float, default=None, help=f"starting learning rate, default {PPO['lr']}")
+    ap.add_argument("--schedule", choices=("adaptive", "fixed"), default=None,
+                    help=f"learning-rate schedule, default {PPO['schedule']}")
+    ap.add_argument("--init-noise-std", type=float, default=None,
+                    help=f"initial action noise of the joint targets, default {PPO['init_noise_std']}")
+    ap.add_argument("--msg-same-step", action="store_true",
+                    help="split form, diagnostic only: messages arrive in the step they are sent (no one-step delay)")
+    ap.add_argument("--reward-weight", action="append", default=[], metavar="NAME=VALUE",
+                    help="diagnostic only: change one reward term's weight (repeatable), e.g. feet_air_time=0")
+    ap.add_argument("--command-obs-scale", default=None, metavar="VX,VY,YAW",
+                    help="diagnostic only: the command's scales in the observation, default "
+                         + ",".join(str(x) for x in CONFIG["obs_scales"]["command"]))
     args = ap.parse_args(argv)
     if args.hidden is None:
         hidden = list(PPO["hidden"] if args.form == "central" else PPO["split_hidden"])
@@ -206,14 +220,28 @@ def main(argv=None):
     hp = dict(PPO, num_envs=args.num_envs, num_workers=args.workers, steps_per_env=args.steps_per_env,
               form=args.form, hidden=hidden)
     del hp["split_hidden"]
+    for key in ("entropy_coef", "lr", "schedule", "init_noise_std"):
+        if getattr(args, key) is not None:
+            hp[key] = getattr(args, key)
     env_cfg = env_config(args.robot, form=args.form, obs_foot_contact=args.foot_contact, msg_loss=args.msg_loss,
-                         msg_delay=args.msg_delay, msg_jitter=args.msg_jitter)
+                         msg_delay=args.msg_delay, msg_jitter=args.msg_jitter,
+                         **({"msg_same_step": True} if args.msg_same_step else {}),
+                         **({"obs_scales": dict(CONFIG["obs_scales"], command=tuple(
+                             float(x) for x in args.command_obs_scale.split(",")))}
+                            if args.command_obs_scale else {}))
     os.makedirs(args.out, exist_ok=True)
 
     torch.manual_seed(args.seed)
     torch.use_deterministic_algorithms(True)
     gen = torch.Generator().manual_seed(args.seed)
-    venv = VecEnv(args.robot, hp["num_envs"], hp["num_workers"], args.seed, env_cfg)
+    weights = dict(REWARD_WEIGHTS)
+    for item in args.reward_weight:
+        name, _, value = item.partition("=")
+        if name not in weights or not value:
+            raise SystemExit(f"--reward-weight {item}: give NAME=VALUE with NAME one of {sorted(weights)}")
+        weights[name] = float(value)
+    venv = VecEnv(args.robot, hp["num_envs"], hp["num_workers"], args.seed, env_cfg,
+                  weights if weights != REWARD_WEIGHTS else None)
     N, T = hp["num_envs"], hp["steps_per_env"]
     obs_dim, act_dim, critic_dim = venv.dims()
     ac = make_model(args.form, obs_dim, act_dim, critic_dim, hidden, hp["critic_hidden"], hp["init_noise_std"],
@@ -228,10 +256,12 @@ def main(argv=None):
         s = torch.load(ckpt, weights_only=False)
         if s["robot"] != args.robot or s["seed"] != args.seed:
             raise SystemExit(f"{ckpt} is for robot {s['robot']}, seed {s['seed']}")
-        same = ("form", "hidden", "critic_hidden", "num_envs", "steps_per_env")  # the number of workers may change
+        same = ("form", "hidden", "critic_hidden", "num_envs", "steps_per_env", "entropy_coef", "schedule",
+                "init_noise_std")  # the number of workers may change
         if args.form == "split":
             same += ("msg_init_noise_std", "msg_in_entropy")
-        if any(s["hp"].get(k) != hp[k] for k in same) or s["env_config"] != env_cfg:
+        if (any(s["hp"].get(k) != hp[k] for k in same) or s["env_config"] != env_cfg
+                or s.get("reward_weights", REWARD_WEIGHTS) != weights):
             raise SystemExit(f"{ckpt} was made with other settings; give the same options as the first run")
         ac.load_state_dict(s["model"])
         opt.load_state_dict(s["opt"])
@@ -258,7 +288,7 @@ def main(argv=None):
     else:
         with open(os.path.join(args.out, "config.json"), "w") as f:
             json.dump({"robot": args.robot, "seed": args.seed, "form": args.form, "env": env_cfg,
-                       "reward_weights": REWARD_WEIGHTS, "ppo": hp, "obs_dim": obs_dim, "act_dim": act_dim,
+                       "reward_weights": weights, "ppo": hp, "obs_dim": obs_dim, "act_dim": act_dim,
                        "critic_obs_dim": critic_dim,
                        "computation": computation(args.form, obs_dim, act_dim, critic_dim, hidden,
                                                   hp["critic_hidden"]),
@@ -283,7 +313,7 @@ def main(argv=None):
                     "update": update, "env_steps": env_steps, "envs": venv.get_state(),
                     "wall_s": wall_prev + time.perf_counter() - t0,
                     "cpu_s": cpu_prev + (time.process_time() - c0) + (venv.stats()[1] - cpu_workers0),
-                    "hp": hp, "env_config": env_cfg, "reward_weights": REWARD_WEIGHTS}, path + ".tmp")
+                    "hp": hp, "env_config": env_cfg, "reward_weights": weights}, path + ".tmp")
         os.replace(path + ".tmp", path)
 
     while True:
