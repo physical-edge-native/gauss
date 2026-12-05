@@ -1,0 +1,10 @@
+{
+ "note": "Diagnostic run, not a result (#25, coordinator 2026-12-04, option 2): the split form at width 32, seed 0, 300 updates, with messages delivered in the step they are sent (no one-step delay). Compared with the first 300 updates of erg-split-32x32-s0. If the split form then moves, the one-step delay of coordination is the limit. Never reported as a G1-R number.",
+ "budget_env_steps": 3686400,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": ["--foot-contact"],
+ "runs": [
+  {"robot": "erg", "form": "split", "hidden": [32, 32], "seed": 0, "args": ["--msg-same-step"], "name": "e-msg-same-step"}
+ ]
+}

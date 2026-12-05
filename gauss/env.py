@@ -60,6 +60,8 @@ CONFIG = {
     "msg_delay": 0,  # split form: extra delay of every message, in control steps
     "msg_jitter": 0,  # split form: a uniform integer in 0..msg_jitter control steps added to the delay
     "msg_clip": 1.0,  # split form: the learned message values are clipped to [-msg_clip, msg_clip]
+    # Left out of this dict, so that existing checkpoints still resume: "msg_same_step" (split form, diagnostic, #25)
+    # makes a step's messages arrive in that same step's observation instead of one step later.
 }
 
 LEGS = ("FL", "FR", "RR", "RL")  # ring order: front-left, front-right, hind-right, hind-left
@@ -272,6 +274,24 @@ class WalkEnv:
         or has not arrived yet, the receiver keeps the last value it received (zeros before the first), so to the
         controller a lost message looks the same as a late one."""
         t, c = self.t, self.cfg
+        self._deliver(t)
+        contact = self.contact[self.leg_foot]
+        loss, delay, jitter = float(c["msg_loss"]), int(c["msg_delay"]), int(c["msg_jitter"])
+        same = bool(c.get("msg_same_step", False))
+        for dst in range(N_LEGS):
+            for slot in range(2):
+                src = NEIGHBOURS[dst, slot]
+                # Draws only when the network is faulty, so that the ideal network uses no random numbers.
+                if loss > 0.0 and self.net_rng.random() < loss:
+                    continue
+                extra = delay + (int(self.net_rng.integers(0, jitter + 1)) if jitter > 0 else 0)
+                values = np.concatenate([[float(contact[src])], self.learned[src]])
+                self.in_flight.append((t + (0 if same else 1) + extra, t, dst, slot, values))
+        if same:  # diagnostic only (#25): this step's messages are in the observation after this step
+            self._deliver(t)
+
+    def _deliver(self, t: int) -> None:
+        """Deliver the messages due by control step t; a receiver keeps the newest (by sent step) per neighbour."""
         keep = []
         for item in self.in_flight:
             at, sent, dst, slot, values = item
@@ -281,17 +301,6 @@ class WalkEnv:
                 self.inbox_values[dst, slot] = values
                 self.inbox_sent[dst, slot] = sent
         self.in_flight = keep
-        contact = self.contact[self.leg_foot]
-        loss, delay, jitter = float(c["msg_loss"]), int(c["msg_delay"]), int(c["msg_jitter"])
-        for dst in range(N_LEGS):
-            for slot in range(2):
-                src = NEIGHBOURS[dst, slot]
-                # Draws only when the network is faulty, so that the ideal network uses no random numbers.
-                if loss > 0.0 and self.net_rng.random() < loss:
-                    continue
-                extra = delay + (int(self.net_rng.integers(0, jitter + 1)) if jitter > 0 else 0)
-                values = np.concatenate([[float(contact[src])], self.learned[src]])
-                self.in_flight.append((t + 1 + extra, t, dst, slot, values))
 
     # ---- API -----------------------------------------------------------------------------------------
     def reset(self) -> np.ndarray:

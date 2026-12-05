@@ -174,6 +174,10 @@ Q is set per robot **after the central policy on that robot has been trained and
 from the central policy's learning curve, and is written into this record with the commit that sets it (the rule
 already decided in [the expected differences](2026-11-26-expected-differences.md)).
 
+| Robot | Q (training metrics, `gauss.quality`) | Fixed | Set from |
+|---|---|---|---|
+| erg's size | `lin_vel_err` ≤ 0.035 m/s, `yaw_rate_err` ≤ 0.22 rad/s, `fall_rate` ≤ 0.05, held 20 consecutive updates | 2026-12-04, maintainer (option A, #25) | central policy, 5 seeds, gauss `81fcedf`; [record](../records/2026-12-04-erg-central-and-q.md) |
+
 ### When a difference counts as shown
 
 The difference of the means over seeds is larger than twice its standard error and has the expected sign; otherwise
