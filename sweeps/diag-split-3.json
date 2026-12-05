@@ -1,0 +1,11 @@
+{
+ "note": "Diagnostic runs, not results (#25, coordinator 2026-12-04, option 3): the feet_air_time reward weight set to 0 in both forms, seed 0, 300 updates each. The split run (width 32) is compared with the first 300 updates of erg-split-32x32-s0, the central run (default width) with erg-central-256x128x64-s0. Never reported as G1-R numbers.",
+ "budget_env_steps": 3686400,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": ["--foot-contact", "--reward-weight", "feet_air_time=0"],
+ "runs": [
+  {"robot": "erg", "form": "split", "hidden": [32, 32], "seed": 0, "name": "f-split-airtime0"},
+  {"robot": "erg", "form": "central", "seed": 0, "name": "f-central-airtime0"}
+ ]
+}

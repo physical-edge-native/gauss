@@ -144,3 +144,17 @@ def test_messages_same_step_diagnostic(model):
         for leg in range(N_LEGS):
             for slot in range(2):
                 np.testing.assert_array_equal(got[t, leg, slot * 5 + 1:slot * 5 + 5], sent[NEIGHBOURS[leg, slot]])
+
+
+def test_reward_weight_override(tmp_path):
+    """#25, diagnostic only: --reward-weight at its default changes nothing; another value reaches the env and the
+    checkpoint, and a run resumes only with the same weights."""
+    w = train.REWARD_WEIGHTS["feet_air_time"]
+    assert _run(tmp_path / "same", 0, 2, "--reward-weight", f"feet_air_time={w}") == _run(tmp_path / "default", 0, 2)
+    _run(tmp_path / "zero", 0, 1, "--reward-weight", "feet_air_time=0")
+    s = torch.load(tmp_path / "zero" / "last.pt", weights_only=False)
+    assert s["reward_weights"]["feet_air_time"] == 0.0
+    with pytest.raises(SystemExit):
+        _run(tmp_path / "zero", 0, 2, "--resume")
+    with pytest.raises(SystemExit):
+        _run(tmp_path / "bad", 0, 1, "--reward-weight", "no_such_term=1")
