@@ -158,3 +158,15 @@ def test_reward_weight_override(tmp_path):
         _run(tmp_path / "zero", 0, 2, "--resume")
     with pytest.raises(SystemExit):
         _run(tmp_path / "bad", 0, 1, "--reward-weight", "no_such_term=1")
+
+
+def test_command_obs_scale_override(tmp_path):
+    """#25, diagnostic only: --command-obs-scale changes the command's scales in the observation."""
+    import json
+
+    _run(tmp_path / "big", 0, 1, "--command-obs-scale", "8,8,0.25")
+    env = json.loads((tmp_path / "big" / "config.json").read_text())["env"]
+    assert list(env["obs_scales"]["command"]) == [8.0, 8.0, 0.25]
+    default = train.CONFIG["obs_scales"]["command"]
+    same = _run(tmp_path / "same", 0, 2, "--command-obs-scale", ",".join(str(x) for x in default))
+    assert same == _run(tmp_path / "default", 0, 2)
