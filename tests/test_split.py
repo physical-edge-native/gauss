@@ -131,3 +131,16 @@ def test_ppo_overrides_for_diagnostic_runs(tmp_path):
     assert (hp["entropy_coef"], hp["lr"], hp["schedule"], hp["init_noise_std"]) == (0.0, 3e-4, "fixed", 0.5)
     rec = json.loads((tmp_path / "diag" / "log.jsonl").read_text().splitlines()[0])
     assert rec["lr"] == 3e-4 and 0.4 < rec["std_joints"] < 0.6
+
+
+def test_messages_same_step_diagnostic(model):
+    """#25, diagnostic only: with msg_same_step a step's learned values are in the neighbours' observation after
+    that same step."""
+    env = WalkEnv("a2", 0, 0, {"form": "split", "msg_same_step": True}, model=model)
+    acts = _actions(4)
+    got = _inboxes(env, acts)
+    for t in range(len(acts)):
+        sent = np.clip(acts[t].reshape(N_LEGS, LEG_ACT)[:, LEG_JOINTS:], -1.0, 1.0)
+        for leg in range(N_LEGS):
+            for slot in range(2):
+                np.testing.assert_array_equal(got[t, leg, slot * 5 + 1:slot * 5 + 5], sent[NEIGHBOURS[leg, slot]])

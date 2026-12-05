@@ -205,6 +205,8 @@ def main(argv=None):
                     help=f"learning-rate schedule, default {PPO['schedule']}")
     ap.add_argument("--init-noise-std", type=float, default=None,
                     help=f"initial action noise of the joint targets, default {PPO['init_noise_std']}")
+    ap.add_argument("--msg-same-step", action="store_true",
+                    help="split form, diagnostic only: messages arrive in the step they are sent (no one-step delay)")
     args = ap.parse_args(argv)
     if args.hidden is None:
         hidden = list(PPO["hidden"] if args.form == "central" else PPO["split_hidden"])
@@ -217,7 +219,8 @@ def main(argv=None):
         if getattr(args, key) is not None:
             hp[key] = getattr(args, key)
     env_cfg = env_config(args.robot, form=args.form, obs_foot_contact=args.foot_contact, msg_loss=args.msg_loss,
-                         msg_delay=args.msg_delay, msg_jitter=args.msg_jitter)
+                         msg_delay=args.msg_delay, msg_jitter=args.msg_jitter,
+                         **({"msg_same_step": True} if args.msg_same_step else {}))
     os.makedirs(args.out, exist_ok=True)
 
     torch.manual_seed(args.seed)
