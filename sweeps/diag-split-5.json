@@ -1,0 +1,10 @@
+{
+ "note": "Diagnostic run, not a result (#25, maintainer's decision of 2026-12-11, option 2): the split form at width 32, seed 0, 300 updates, with a shared gait clock (sin, cos of 2 pi t / 0.45 s; erg's gait period on erg main, erg/gait.py PERIOD) as an extra input to every leg and to the critic. No base gait; the task is otherwise unchanged. Compared with the first 300 updates of erg-split-32x32-s0. Never reported as a G1-R number.",
+ "budget_env_steps": 3686400,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": ["--foot-contact"],
+ "runs": [
+  {"robot": "erg", "form": "split", "hidden": [32, 32], "seed": 0, "args": ["--gait-clock-period", "0.45"], "name": "h-gait-clock"}
+ ]
+}

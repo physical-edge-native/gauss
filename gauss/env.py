@@ -188,13 +188,18 @@ class WalkEnv:
         assert self.form in ("central", "split"), self.form
         self.split = self.form == "split"
         self.with_contact = self.split or bool(self.cfg["obs_foot_contact"])
-        self.critic_dim = 9 + 4 * self.nu + 4 * self.with_contact  # the whole-body observation
+        # Diagnostic only (#25), not in CONFIG so that existing runs and checkpoints are unchanged: a shared gait clock,
+        # (sin, cos) of 2 pi t / period with t the time since the episode's start, appended to the base sensors in the
+        # whole-body observation and in every leg's observation.
+        self.clock_period = self.cfg.get("gait_clock_period")
+        self.n_clock = 2 if self.clock_period else 0
+        self.critic_dim = 9 + 4 * self.nu + 4 * self.with_contact + self.n_clock  # the whole-body observation
         if self.split:
             assert self.nu == N_LEGS * LEG_JOINTS
             # The message network has its own generator, so the env's other draws do not depend on it.
             self.net_rng = np.random.default_rng(np.random.SeedSequence([seed, env_id, 1]))
             self.leg_id = np.eye(N_LEGS)
-            self.obs_dim = self.critic_dim + N_LEGS * LEG_OBS
+            self.obs_dim = self.critic_dim + N_LEGS * (LEG_OBS + self.n_clock)
             self.act_dim = N_LEGS * LEG_ACT
         else:
             self.obs_dim = self.critic_dim
@@ -246,6 +251,9 @@ class WalkEnv:
             -R[2, :],  # gravity (0, 0, -1) in the body frame
             self.command * np.asarray(s["command"]),
         ]
+        if self.n_clock:
+            ph = 2.0 * np.pi * self.t * self.dt / float(self.clock_period)
+            imu_cmd.append(np.array([np.sin(ph), np.cos(ph)]))
         q = d.qpos[self.qadr] - self.stand
         dq = d.qvel[self.vadr] * s["dof_vel"]
         load = self._actuator_force() / self.force_limit
