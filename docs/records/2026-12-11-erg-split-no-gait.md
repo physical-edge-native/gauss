@@ -46,10 +46,15 @@ run. Details in #25 (comment 7425595973) and the specs `sweeps/diag-split-1.json
 | messages in the same step | 0.141 |
 | `feet_air_time` weight 0 | 0.139 |
 | command scaled × 4 in the observation | 0.141 |
-| shared gait clock (period 0.45 s) | GAIT_CLOCK_RESULT |
+| shared gait clock (period 0.45 s) | 0.143; no change (store commit `b35ff38`, training code gauss `cb667db`) |
 
 Checked without a run: the learned message values are outside the entropy bonus, and both forms use the same
 critic (the same 61-value whole-body observation, 256-128-64).
+
+**The shared gait clock does not free the split form either.** With the clock as an extra input to every leg and to
+the critic, the run follows the reference curve (0.144 at updates 200–228, 0.143 at 273–300) and its linear tracking
+reward stays at 0.0064 per step. So missing shared timing alone is not the limit; erg's experience suggests the base
+gait itself, not the clock, is what lets its forms walk.
 
 The split form earns about a third of the central form's linear tracking reward per step from update 300 on, and that
 does not change with training. erg met the same standing-still optimum in both of its forms whenever a gait had to be
