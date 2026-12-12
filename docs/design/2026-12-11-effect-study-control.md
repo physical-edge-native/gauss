@@ -5,8 +5,10 @@ Date: 2026-12-11. Issue: #66. Status: **draft**. The pass thresholds and the ope
 
 This record fixes the hypotheses, the measures and the pass conditions **before** any new measurement. It carries out
 items 1, 2 and 5 of pena-meta `decisions/2026-12-11-effect-studies-first-comparisons.md` for gauss. It follows the
-shared definitions drafted in gal PR #18 (`docs/design/2026-12-11-effect-study-definitions.md`, not yet merged). It
-refers to their sections by number: §1 fairness, §2 measures, §3 pass conditions, §4 reporting, §5 limits. When gal's
+shared definitions in gal PR #18 (`docs/design/2026-12-11-effect-study-definitions.md`). The maintainer decided
+gal#18's open questions on 2026-12-12 (rule for "differ", equal budget, how delay is stated). This record takes those
+decisions as the coordinator relayed them (gal#18 comments 7641346266 and 7641512607). This session could not read
+those comments itself; the maintainer's review of this record is the check. It refers to their sections by number: §1 fairness, §2 measures, §3 pass conditions, §4 reporting, §5 limits. When gal's
 definitions land, this record is aligned to the merged text in a follow-up pull request, and the differences are listed
 there.
 
@@ -68,11 +70,11 @@ So, with gauss's task (no base gait) at erg's size:
 | Shared measure | gauss's measure | At erg's size, now |
 |---|---|---|
 | Q | `gauss.quality` bound (linear error ≤ 0.035 m/s, yaw-rate error ≤ 0.22 rad/s, fall rate ≤ 0.05, held 20 updates) | central 5/5; split 0/5 |
-| C | M1: parameters and multiply-adds per controller and for the robot (`gauss.train.computation`), cross-checked by a second count that must agree exactly (§3.2) | counted below |
+| C | M1: inference computation (multiply-adds per control step) and memory (parameters, and the largest set of values alive at once), each given as **total / central part / largest edge device**. The central policy fills total and central part; the per-leg form fills total and largest leg (one leg's controller). Counted by `gauss.train.computation` and cross-checked exactly by PyTorch's FLOP counter (`tests/test_computation.py`, §3.2) | counted below |
 | D | messages between legs, in values and bytes per step at a stated encoding; the central form sends none between controllers. Sensor data to the one computer is reported for both forms | counted below |
-| L | message delay in control steps (1 step = 20 ms); computation time only as a bound from C and a stated device rate | split: 1 step of message delay; central: 0 |
+| L | delay of one step, stated **in control steps** (1 step = 20 ms at 50 Hz): from a sensor reading to the joint target that uses it, including message delay | split: 0 steps for the leg's own sensors, 1 step for a neighbour's (messages arrive one step late); central: 0 steps |
 | R | M4: Q under message loss 0–30 %, extra delay 0–2 steps with jitter, and one leg's controller stopping and coming back | needs a split policy at Q (question 1) |
-| T | M2 and M5: environment steps and CPU hours to Q, or the full budget | central 11.3 M steps (mean); split: not reached in 20 M |
+| T | M2 and M5: **learning curves** of Q's quantities against environment steps and against training operation counts; read at the equal-data and equal-computation points fixed below, with the rule for "differ" applied at each point; also steps to Q, or the full budget. CPU hours are logged | central 11.3 M steps to Q (mean); split: not reached in 20 M |
 | G | the load the central policy would put on one computer, as multiply-adds per second at 50 Hz; no GPU time is claimed | counted from C |
 | E | from dyne's ESP32 measurements, applied to C and D, only once those measurements exist; otherwise a limit (§5) | not reported yet |
 | P | only with prices the maintainer has agreed to | not reported |
@@ -89,7 +91,31 @@ So, with gauss's task (no base gait) at erg's size:
 - A split controller at either width is within the 8,192-parameter limit of Dyne's `mlp-actor` (full variant); the
   central policy is not.
 - This is **not** a result about fitting on microcontrollers: neither split width reaches Q.
-- The second count for §3.2, for example PyTorch's FLOP counter, is part of the measurement work, not of this design.
+- The second count for §3.2 is in place: `tests/test_computation.py` (#68) checks the multiply-adds against PyTorch's
+  FLOP counter and the parameters against the real networks, exactly, for both forms.
+
+In the shape the shared definitions ask for (inference only; the critic is used in training and is not on the robot):
+
+| Policy | Multiply-adds per step: total / central part / largest edge device | Parameters: total / central part / largest edge device | Largest set of values alive at once, per device |
+|---|---|---|---|
+| central 256-128-64 | 57,344 / 57,344 / — | 57,804 / 57,804 / — | 384 (layers of 256 and 128) |
+| per-leg 16-16 | 3,776 / — / 944 | 3,932 / — / 983 | 52 (input of 36 and layer of 16) |
+| per-leg 32-32 | 9,600 / — / 2,400 | 9,884 / — / 2,471 | 68 (input of 36 and layer of 32) |
+
+- Memory is in values. At 4 bytes per value (32-bit floats) it is four times as many bytes. Each leg holds its own copy
+  of the shared weights.
+- The values alive at once are the input and output of the largest layer. They are counted from the shapes here, and
+  the measurement work adds a check of them.
+
+### Points where the learning curves are read (fixed before measuring)
+
+- **Equal data:** 5 M, 10 M and 20 M environment steps.
+- **Equal computation:** each form's training operations (multiply-adds of the policy and critic, forward and
+  backward, in rollouts and in the PPO updates) are counted per update with PyTorch's FLOP counter. The curves are read
+  at the operation counts that the form with the smaller total reaches at 5 M, 10 M and 20 M steps. Both forms are
+  read at the same operation counts.
+- At each point the value used is the mean over the last 20 updates up to that point, for each seed. The rule for
+  "differ" is applied to the per-seed values.
 
 ## Hypotheses, fixed before measuring
 
@@ -127,7 +153,8 @@ form for the maintainer to fix, are:
 - This needs a split policy at Q (question 1).
 
 **H5 — training cost (T).** In a set-up where both forms reach Q, the split form needs as many environment steps as
-the central form or more.
+the central form or more. At the equal-data points the split form's errors are not lower. At the equal-computation
+points they may be lower, because its networks are smaller; this is reported as measured.
 
 - This is the expected disadvantage written in the scope record.
 - It is reported with the same weight as an advantage.
@@ -150,7 +177,7 @@ The maintainer fixed one rule for every effect study on 2026-12-12 (gal#18, ques
 |---|---|---|
 | 1.1 | Same task | one task, one set of commands and test episodes, as fixed on #25 (no gait clock) |
 | 1.2 | Same sensors | body sensors only, no camera; the split form sees a subset plus messages |
-| 1.3 | Same training budget | 20 M environment steps, same PPO settings, same machine type; CPU time is logged, not equalised (question 3 of gal's draft) |
+| 1.3 | Same training budget | 20 M environment steps, same PPO settings, same machine type. Compared on two axes, data and operation counts, at the points fixed above; CPU time is logged. **Equal hyperparameter trials:** both forms get the same number of trial settings, from the same listed set (widths included), stated in the specs before the runs. The one-seed diagnostics of #25 were not trials; they are reported as diagnostics |
 | 1.4 | Same evaluation | 5 seeds per set-up, every seed reported |
 | 1.5 | Model size by a stated rule | the smallest network that reaches Q in each form (scope record, M1); the widths tried are listed |
 | 1.6 | Classical parts declared | none today. A base gait, if chosen (question 1), is declared as a classical part and given to both forms |
