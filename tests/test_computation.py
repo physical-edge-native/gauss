@@ -44,3 +44,26 @@ def test_counts_agree_with_torch(form, hidden):
         with torch.no_grad():
             model.value(torch.zeros(1, obs_dim))
     assert fc.get_total_flops() == 2 * c["critic_training_only"]["macs"]
+
+
+@pytest.mark.parametrize("form,hidden", CASES)
+def test_training_count_agrees_with_torch(form, hidden):
+    """One minibatch of PPO learning (forward and backward of policy and critic) and the rollout's forward passes,
+    counted by PyTorch, against train.training_macs."""
+    obs_dim, act_dim = _sizes(form)
+    model = train.make_model(form, obs_dim, act_dim, CRITIC_DIM, hidden, CRITIC_HIDDEN, 1.0)
+    hp = {"num_envs": 3, "steps_per_env": 2, "epochs": 1}
+    n = train.training_macs(form, obs_dim, act_dim, CRITIC_DIM, hidden, CRITIC_HIDDEN, hp)
+    B = 6
+    obs = torch.randn(B, obs_dim)
+    with FlopCounterMode(display=False) as fc:
+        d = model.dist(obs)
+        loss = d.log_prob(d.mean.detach() + 0.1).sum(-1).mean() + model.value(obs).pow(2).mean()
+        loss.backward()
+    assert fc.get_total_flops() == 2 * n["learning"]
+    with FlopCounterMode(display=False) as fc:
+        with torch.no_grad():
+            model.dist(obs)
+            model.value(obs)
+            model.value(torch.randn(3, obs_dim))  # the last value, once per env
+    assert fc.get_total_flops() == 2 * n["rollout"]
