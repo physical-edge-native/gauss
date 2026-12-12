@@ -30,7 +30,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from . import machine
+from . import gait, machine
 from .env import CONFIG, LEG_ACT, LEG_JOINTS, LEG_OBS, MSG_SIZE, N_LEGS, REWARD_WEIGHTS, ROBOT_CONFIG
 from .vecenv import VecEnv
 
@@ -138,7 +138,7 @@ def mlp_size(sizes, out) -> dict:
     return {"layers": dims, "params": macs + sum(dims[1:]), "macs": macs}
 
 
-def computation(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden) -> dict:
+def computation(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden, base_gait=False) -> dict:
     """Size of the policy per controller and for the whole robot, as run on the robot (the mean action; the
     critic and the standard deviations are used only in training, reported separately)."""
     if form == "split":
@@ -152,7 +152,13 @@ def computation(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden) -> di
         n = 1
         msgs = {"message_values_sent_per_controller": 0, "message_values_sent_robot": 0}
     # For the robot, every controller holds its own copy of the (shared) weights.
-    return {"controllers": n, "per_controller": c,
+    # A classical part (#66): the base gait, computed for each leg on the device that controls it.
+    classical = {}
+    if base_gait:
+        per_leg = gait.OPERATIONS_PER_LEG
+        classical["base_gait"] = {"per_controller": {k: v * N_LEGS // n for k, v in per_leg.items()},
+                                  "robot": {k: v * N_LEGS for k, v in per_leg.items()}}
+    return {"controllers": n, "per_controller": c, **({"classical": classical} if classical else {}),
             "robot": {"params": n * c["params"], "macs": n * c["macs"], "distinct_params": c["params"]},
             **msgs, "critic_training_only": mlp_size([critic_dim] + critic_hidden, 1)}
 
@@ -221,6 +227,9 @@ def main(argv=None):
                          + ",".join(str(x) for x in CONFIG["obs_scales"]["command"]))
     ap.add_argument("--gait-clock-period", type=float, default=None, metavar="SECONDS",
                     help="diagnostic only (#25): add a shared gait clock (sin, cos) with this period to the observation")
+    ap.add_argument("--base-gait", action="store_true",
+                    help="effect study only (#66): add erg's base gait (gauss.gait) to the targets, and its clock to the "
+                         "observation; the same for both forms")
     args = ap.parse_args(argv)
     if args.hidden is None:
         hidden = list(PPO["hidden"] if args.form == "central" else PPO["split_hidden"])
@@ -238,7 +247,8 @@ def main(argv=None):
                          **({"obs_scales": dict(CONFIG["obs_scales"], command=tuple(
                              float(x) for x in args.command_obs_scale.split(",")))}
                             if args.command_obs_scale else {}),
-                         **({"gait_clock_period": args.gait_clock_period} if args.gait_clock_period else {}))
+                         **({"gait_clock_period": args.gait_clock_period} if args.gait_clock_period else {}),
+                         **({"base_gait": True} if args.base_gait else {}))
     os.makedirs(args.out, exist_ok=True)
 
     torch.manual_seed(args.seed)
@@ -301,7 +311,7 @@ def main(argv=None):
                        "reward_weights": weights, "ppo": hp, "obs_dim": obs_dim, "act_dim": act_dim,
                        "critic_obs_dim": critic_dim,
                        "computation": computation(args.form, obs_dim, act_dim, critic_dim, hidden,
-                                                  hp["critic_hidden"]),
+                                                  hp["critic_hidden"], base_gait=args.base_gait),
                        "torch": torch.__version__, "threads": args.threads, "commit": git_commit(),
                        "machine": machine.describe()}, f, indent=1)
     obs = torch.from_numpy(venv.obs())

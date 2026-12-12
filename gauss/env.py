@@ -38,7 +38,7 @@ import math
 import mujoco
 import numpy as np
 
-from . import sim
+from . import gait, sim
 
 CONFIG = {
     "episode_s": 20.0,
@@ -192,6 +192,13 @@ class WalkEnv:
         # (sin, cos) of 2 pi t / period with t the time since the episode's start, appended to the base sensors in the
         # whole-body observation and in every leg's observation.
         self.clock_period = self.cfg.get("gait_clock_period")
+        # Effect study only (#66), not in CONFIG either: the base gait (gauss.gait), the same for both forms. Its joint
+        # offsets are added to the targets, and the policies see its clock (period gauss.gait.PERIOD).
+        self.base_gait = bool(self.cfg.get("base_gait"))
+        if self.base_gait:
+            assert robot in gait.ROBOTS, f"no base gait for {robot}"
+            assert self.clock_period in (None, gait.PERIOD), "the base gait's clock has the gait's period"
+            self.clock_period = gait.PERIOD
         self.n_clock = 2 if self.clock_period else 0
         self.critic_dim = 9 + 4 * self.nu + 4 * self.with_contact + self.n_clock  # the whole-body observation
         if self.split:
@@ -342,6 +349,8 @@ class WalkEnv:
             self.learned = np.clip(legs[:, LEG_JOINTS:], -c["msg_clip"], c["msg_clip"])
         a = np.clip(a, -c["action_clip"], c["action_clip"])
         d.ctrl[:] = self.stand + c["action_scale"] * a
+        if self.base_gait:
+            d.ctrl[self.leg_act] += gait.offsets(self.t * self.dt, LEGS)
         mujoco.mj_step(m, d, nstep=self.nstep)
         self.t += 1
 
