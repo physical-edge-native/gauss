@@ -25,9 +25,22 @@ the result of #25.
 | Critic (training only) | 61 → 256-128-64 → 1 | the same |
 | Training | PPO, gauss's task and rewards, 20 M environment steps | the same |
 
-- **Robot:** erg's quadruped, erg's MuJoCo model at erg commit `7c2f070` (the commit gauss pins).
-  - erg PR #178 will change erg's model slightly (+5.5 g) once it merges. Moving gauss to a new erg commit is its own
-    issue and pull request (gauss CLAUDE.md). Every result names the erg commit it used.
+- **Robot:** erg's quadruped: erg's MuJoCo model `models/quadruped.xml` at erg commit `7c2f070` (2026-11-29, the
+  merge of erg#67, body layout L1). The file is checked by SHA-256 (`gauss/models.py`, `gauss/models.lock.json`).
+  - **Why this commit:**
+    - erg does not version its model separately. gauss therefore pins one erg commit, by pena-meta decision
+      `2026-11-28-gauss-uses-ergs-model.md`, which asked for a commit after erg#67.
+    - Everything this study builds on was run at this commit: the central form, Q at erg's size (2026-12-04) and the
+      split runs of #25.
+    - The checks against erg (K1 bit-identical stepping, K2 standing; `docs/design/2026-11-27-expected-differences.md`)
+      are also at this commit.
+    - Changing the model mid-study would make Q and the #25 result not comparable with new runs.
+  - **erg has moved on:** erg's main is now `adcb170`, with 15 commits since `7c2f070` that touch `models/`. Among them
+    are mass changes (mass target 1.33 kg without a head, erg#136), and erg PR #178 adds +5.5 g. So the model gauss
+    uses is older than erg's present robot.
+  - **Moving the pin:** this is its own issue and pull request in gauss, with the standing and determinism tests
+    passing (decision of 2026-11-28, item 3). Q at erg's size would then be set again from the central form. Whether
+    and when to move it is not part of this study. Every result names the erg commit it used.
 - **Sensors (§1.2):** the same body sensors for both forms: joint positions and velocities, IMU, foot contact, and the
   command. **No camera** (gauss's own condition, consistent with pena-meta PR #60). The split form sees a subset of the
   central form's inputs, plus the messages.
@@ -121,12 +134,15 @@ the central form or more.
 
 ### When a difference counts as shown (§3)
 
-- **The two rules today:** gauss's scope record uses "the difference of the means over seeds is larger than twice its
-  standard error". gal's draft definitions propose "ranges over at least 5 seeds that do not overlap".
-- **What this study does:** it reports both rules side by side until the maintainer fixes one rule for every repository
-  (question 2, and gal's own question 1).
-- **Who changes the rule:** this record does not change gauss's rule on its own. Changing it is a cross-repository
-  change, proposed in pena-meta.
+The maintainer fixed one rule for every effect study on 2026-12-12 (gal#18, question 1, option A; relayed on #66):
+
+- Two set-ups **differ** on a measure only when each is run with **at least 5 seeds** and their **per-seed ranges
+  (minimum to maximum) do not overlap**. Otherwise the result is "no difference shown".
+- No statistical test decides it.
+- A mean and its standard error may be reported as extra information. They do not decide "differ".
+- This replaces the earlier gauss rule ("the difference of the means is larger than twice its standard error") for
+  this study. The scope record's rule is updated to match in the same pull request.
+- The rule applies to measures that vary over seeds (Q, R, T). Counts that are exact (C, D) are compared as numbers.
 
 ## Fair-comparison conditions (§1)
 
@@ -167,9 +183,9 @@ In addition:
      training" condition (§1.3); T would then not be comparable.
    - **Recommended: (b).** It keeps the forms on equal terms and matches erg's set-up. H1 stays reported as the
      result without a base gait.
-2. **The rule for "differ"**: gauss's two-standard-error rule or gal's non-overlapping ranges. Recommended: wait for
-   the shared rule from pena-meta, and report both until then.
-3. **The thresholds of H4** as proposed above, or others.
+2. **The thresholds of H4** as proposed above, or others.
+
+Answered: the rule for "differ" (2026-12-12, option A of gal#18; see "When a difference counts as shown").
 
 ## Next steps
 
