@@ -30,7 +30,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from . import machine
+from . import gait, machine
 from .env import CONFIG, LEG_ACT, LEG_JOINTS, LEG_OBS, MSG_SIZE, N_LEGS, REWARD_WEIGHTS, ROBOT_CONFIG
 from .vecenv import VecEnv
 
@@ -97,10 +97,11 @@ class SplitActorCritic(nn.Module):
     robot's action is the four legs' actions in a row (N_LEGS * LEG_ACT), with one learned standard deviation per
     leg action value shared by the legs, so the robot's log probability is the sum over legs."""
 
-    def __init__(self, critic_dim, hidden, init_std, critic_hidden, msg_init_std=None):
+    def __init__(self, critic_dim, hidden, init_std, critic_hidden, msg_init_std=None, leg_obs=LEG_OBS):
         super().__init__()
         self.critic_dim = critic_dim
-        self.actor = mlp([LEG_OBS] + hidden, LEG_ACT)
+        self.leg_obs = leg_obs
+        self.actor = mlp([leg_obs] + hidden, LEG_ACT)
         self.critic = mlp([critic_dim] + critic_hidden, 1)
         log_std = torch.full((LEG_ACT,), float(np.log(init_std)))
         if msg_init_std is not None:
@@ -108,7 +109,7 @@ class SplitActorCritic(nn.Module):
         self.log_std = nn.Parameter(log_std)
 
     def mean(self, obs):
-        legs = obs[:, self.critic_dim:].reshape(obs.shape[0] * N_LEGS, LEG_OBS)
+        legs = obs[:, self.critic_dim:].reshape(obs.shape[0] * N_LEGS, self.leg_obs)
         return self.actor(legs).reshape(obs.shape[0], N_LEGS * LEG_ACT)
 
     def dist(self, obs):
@@ -118,9 +119,15 @@ class SplitActorCritic(nn.Module):
         return self.critic(obs[:, :self.critic_dim]).squeeze(-1)
 
 
+def _leg_obs(obs_dim, critic_dim):
+    """One leg's observation size: LEG_OBS, plus the gait clock's values when the diagnostic clock is on (#25)."""
+    return (obs_dim - critic_dim) // N_LEGS if obs_dim > critic_dim else LEG_OBS
+
+
 def make_model(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden, init_std, msg_init_std=None):
     if form == "split":
-        return SplitActorCritic(critic_dim, hidden, init_std, critic_hidden, msg_init_std)
+        return SplitActorCritic(critic_dim, hidden, init_std, critic_hidden, msg_init_std,
+                                _leg_obs(obs_dim, critic_dim))
     return ActorCritic(obs_dim, act_dim, hidden, init_std, critic_hidden)
 
 
@@ -131,11 +138,11 @@ def mlp_size(sizes, out) -> dict:
     return {"layers": dims, "params": macs + sum(dims[1:]), "macs": macs}
 
 
-def computation(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden) -> dict:
+def computation(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden, base_gait=False) -> dict:
     """Size of the policy per controller and for the whole robot, as run on the robot (the mean action; the
     critic and the standard deviations are used only in training, reported separately)."""
     if form == "split":
-        c = mlp_size([LEG_OBS] + hidden, LEG_ACT)
+        c = mlp_size([_leg_obs(obs_dim, critic_dim)] + hidden, LEG_ACT)
         n = N_LEGS
         # Every control step each leg sends its message (foot contact and learned values) to its two neighbours.
         msgs = {"message_values_sent_per_controller": 2 * MSG_SIZE,
@@ -145,7 +152,13 @@ def computation(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden) -> di
         n = 1
         msgs = {"message_values_sent_per_controller": 0, "message_values_sent_robot": 0}
     # For the robot, every controller holds its own copy of the (shared) weights.
-    return {"controllers": n, "per_controller": c,
+    # A classical part (#66): the base gait, computed for each leg on the device that controls it.
+    classical = {}
+    if base_gait:
+        per_leg = gait.OPERATIONS_PER_LEG
+        classical["base_gait"] = {"per_controller": {k: v * N_LEGS // n for k, v in per_leg.items()},
+                                  "robot": {k: v * N_LEGS for k, v in per_leg.items()}}
+    return {"controllers": n, "per_controller": c, **({"classical": classical} if classical else {}),
             "robot": {"params": n * c["params"], "macs": n * c["macs"], "distinct_params": c["params"]},
             **msgs, "critic_training_only": mlp_size([critic_dim] + critic_hidden, 1)}
 
@@ -212,6 +225,11 @@ def main(argv=None):
     ap.add_argument("--command-obs-scale", default=None, metavar="VX,VY,YAW",
                     help="diagnostic only: the command's scales in the observation, default "
                          + ",".join(str(x) for x in CONFIG["obs_scales"]["command"]))
+    ap.add_argument("--gait-clock-period", type=float, default=None, metavar="SECONDS",
+                    help="diagnostic only (#25): add a shared gait clock (sin, cos) with this period to the observation")
+    ap.add_argument("--base-gait", action="store_true",
+                    help="effect study only (#66): add erg's base gait (gauss.gait) to the targets, and its clock to the "
+                         "observation; the same for both forms")
     args = ap.parse_args(argv)
     if args.hidden is None:
         hidden = list(PPO["hidden"] if args.form == "central" else PPO["split_hidden"])
@@ -228,7 +246,9 @@ def main(argv=None):
                          **({"msg_same_step": True} if args.msg_same_step else {}),
                          **({"obs_scales": dict(CONFIG["obs_scales"], command=tuple(
                              float(x) for x in args.command_obs_scale.split(",")))}
-                            if args.command_obs_scale else {}))
+                            if args.command_obs_scale else {}),
+                         **({"gait_clock_period": args.gait_clock_period} if args.gait_clock_period else {}),
+                         **({"base_gait": True} if args.base_gait else {}))
     os.makedirs(args.out, exist_ok=True)
 
     torch.manual_seed(args.seed)
@@ -291,7 +311,7 @@ def main(argv=None):
                        "reward_weights": weights, "ppo": hp, "obs_dim": obs_dim, "act_dim": act_dim,
                        "critic_obs_dim": critic_dim,
                        "computation": computation(args.form, obs_dim, act_dim, critic_dim, hidden,
-                                                  hp["critic_hidden"]),
+                                                  hp["critic_hidden"], base_gait=args.base_gait),
                        "torch": torch.__version__, "threads": args.threads, "commit": git_commit(),
                        "machine": machine.describe()}, f, indent=1)
     obs = torch.from_numpy(venv.obs())

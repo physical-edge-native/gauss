@@ -38,7 +38,7 @@ import math
 import mujoco
 import numpy as np
 
-from . import sim
+from . import gait, sim
 
 CONFIG = {
     "episode_s": 20.0,
@@ -188,13 +188,25 @@ class WalkEnv:
         assert self.form in ("central", "split"), self.form
         self.split = self.form == "split"
         self.with_contact = self.split or bool(self.cfg["obs_foot_contact"])
-        self.critic_dim = 9 + 4 * self.nu + 4 * self.with_contact  # the whole-body observation
+        # Diagnostic only (#25), not in CONFIG so that existing runs and checkpoints are unchanged: a shared gait clock,
+        # (sin, cos) of 2 pi t / period with t the time since the episode's start, appended to the base sensors in the
+        # whole-body observation and in every leg's observation.
+        self.clock_period = self.cfg.get("gait_clock_period")
+        # Effect study only (#66), not in CONFIG either: the base gait (gauss.gait), the same for both forms. Its joint
+        # offsets are added to the targets, and the policies see its clock (period gauss.gait.PERIOD).
+        self.base_gait = bool(self.cfg.get("base_gait"))
+        if self.base_gait:
+            assert robot in gait.ROBOTS, f"no base gait for {robot}"
+            assert self.clock_period in (None, gait.PERIOD), "the base gait's clock has the gait's period"
+            self.clock_period = gait.PERIOD
+        self.n_clock = 2 if self.clock_period else 0
+        self.critic_dim = 9 + 4 * self.nu + 4 * self.with_contact + self.n_clock  # the whole-body observation
         if self.split:
             assert self.nu == N_LEGS * LEG_JOINTS
             # The message network has its own generator, so the env's other draws do not depend on it.
             self.net_rng = np.random.default_rng(np.random.SeedSequence([seed, env_id, 1]))
             self.leg_id = np.eye(N_LEGS)
-            self.obs_dim = self.critic_dim + N_LEGS * LEG_OBS
+            self.obs_dim = self.critic_dim + N_LEGS * (LEG_OBS + self.n_clock)
             self.act_dim = N_LEGS * LEG_ACT
         else:
             self.obs_dim = self.critic_dim
@@ -246,6 +258,9 @@ class WalkEnv:
             -R[2, :],  # gravity (0, 0, -1) in the body frame
             self.command * np.asarray(s["command"]),
         ]
+        if self.n_clock:
+            ph = 2.0 * np.pi * self.t * self.dt / float(self.clock_period)
+            imu_cmd.append(np.array([np.sin(ph), np.cos(ph)]))
         q = d.qpos[self.qadr] - self.stand
         dq = d.qvel[self.vadr] * s["dof_vel"]
         load = self._actuator_force() / self.force_limit
@@ -334,6 +349,8 @@ class WalkEnv:
             self.learned = np.clip(legs[:, LEG_JOINTS:], -c["msg_clip"], c["msg_clip"])
         a = np.clip(a, -c["action_clip"], c["action_clip"])
         d.ctrl[:] = self.stand + c["action_scale"] * a
+        if self.base_gait:
+            d.ctrl[self.leg_act] += gait.offsets(self.t * self.dt, LEGS)
         mujoco.mj_step(m, d, nstep=self.nstep)
         self.t += 1
 
