@@ -1,0 +1,48 @@
+[
+ {
+  "run": "erg-central-256x128x64-s4",
+  "form": "central",
+  "seed": 4,
+  "update": 1628,
+  "faults": {
+   "none": {
+    "lin_vel_err": 0.0154,
+    "yaw_rate_err": 0.0492,
+    "falls_per_minute": 0.0
+   },
+   "FL controller stopped": {
+    "lin_vel_err": 0.0562,
+    "yaw_rate_err": 0.0972,
+    "falls_per_minute": 0.0,
+    "command_deviation_rad": {
+     "FL": 0.17052,
+     "FR": 0.09812,
+     "RR": 0.06614,
+     "RL": 0.06437
+    }
+   },
+   "FL sensors frozen": {
+    "lin_vel_err": 0.023,
+    "yaw_rate_err": 0.0799,
+    "falls_per_minute": 0.0,
+    "command_deviation_rad": {
+     "FL": 0.05292,
+     "FR": 0.04203,
+     "RR": 0.04515,
+     "RL": 0.0451
+    }
+   },
+   "FL sensors noisy": {
+    "lin_vel_err": 0.0217,
+    "yaw_rate_err": 0.0642,
+    "falls_per_minute": 0.0,
+    "command_deviation_rad": {
+     "FL": 0.0403,
+     "FR": 0.03078,
+     "RR": 0.0242,
+     "RL": 0.03052
+    }
+   }
+  }
+ }
+]

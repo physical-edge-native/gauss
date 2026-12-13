@@ -1,0 +1,63 @@
+[
+ {
+  "run": "erg-split-32x32-s2",
+  "form": "split",
+  "seed": 2,
+  "update": 1628,
+  "faults": {
+   "none": {
+    "lin_vel_err": 0.0197,
+    "yaw_rate_err": 0.0921,
+    "falls_per_minute": 0.0
+   },
+   "loss 10%": {
+    "lin_vel_err": 0.0194,
+    "yaw_rate_err": 0.092,
+    "falls_per_minute": 0.0
+   },
+   "loss 30%": {
+    "lin_vel_err": 0.0203,
+    "yaw_rate_err": 0.0947,
+    "falls_per_minute": 0.0
+   },
+   "delay +2 steps": {
+    "lin_vel_err": 0.022,
+    "yaw_rate_err": 0.0976,
+    "falls_per_minute": 0.0
+   },
+   "FL controller stopped": {
+    "lin_vel_err": 0.0538,
+    "yaw_rate_err": 0.2297,
+    "falls_per_minute": 1.5,
+    "command_deviation_rad": {
+     "FL": 0.10704,
+     "FR": 0.09455,
+     "RR": 0.0482,
+     "RL": 0.04681
+    }
+   },
+   "FL sensors frozen": {
+    "lin_vel_err": 0.0237,
+    "yaw_rate_err": 0.1122,
+    "falls_per_minute": 0.0,
+    "command_deviation_rad": {
+     "FL": 0.05972,
+     "FR": 0.05174,
+     "RR": 0.04309,
+     "RL": 0.03223
+    }
+   },
+   "FL sensors noisy": {
+    "lin_vel_err": 0.0219,
+    "yaw_rate_err": 0.1029,
+    "falls_per_minute": 0.0,
+    "command_deviation_rad": {
+     "FL": 0.04273,
+     "FR": 0.02863,
+     "RR": 0.03978,
+     "RL": 0.0205
+    }
+   }
+  }
+ }
+]
