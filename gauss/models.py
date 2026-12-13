@@ -47,12 +47,13 @@ _GO2_ASSETS = tuple(
 )
 
 SOURCES = {
-    # erg's robot (body layout L1), at the merge of erg#67; pena-meta decisions/2026-11-28-gauss-uses-ergs-model.md.
+    # erg's robot (body layout L1), at the merge of erg#178 (#74; until then 7c2f070, the merge of erg#67);
+    # pena-meta decisions/2026-11-28-gauss-uses-ergs-model.md.
     # Moving this commit is its own issue and pull request (pena-meta contracts.md).
     "erg": Source(
         robot="erg",
         repository="https://github.com/physical-edge-native/erg",
-        commit="7c2f070c554eb8df5da7c2c8f750ce30692f81b0",
+        commit="a8655b5cb538161941d993dcfa126d764ed5e57d",
         files=("LICENSE-MIT", "LICENSE-APACHE", "models/quadruped.xml"),
         xml="models/quadruped.xml",
     ),

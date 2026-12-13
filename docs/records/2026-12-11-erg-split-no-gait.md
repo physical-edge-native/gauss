@@ -1,5 +1,9 @@
 # Stage 1 at erg's size: the split form does not learn a gait from scratch (2026-12-11)
 
+> **erg commit** (added 2026-12-13, #74): The runs here were measured on erg's model at erg `7c2f070`. On 2026-12-13
+> gauss moved to erg `a8655b5` (heavier body, two more collision boxes; total mass 1.199 to 1.326 kg). They were not re-run.
+> See [the check against erg at `a8655b5`](2026-12-13-check-against-erg.md).
+
 Written by an AI assistant (Claude Code) in a scheduled night run. Part of #25. This record follows the
 maintainer's decision of 2026-12-11 on #25 (options 1 and 2): keep the task (one task on every robot, no gait
 clock), record this result, stop the width search, and run the gait-clock diagnostic once.
