@@ -180,8 +180,14 @@ already decided in [the expected differences](2026-11-26-expected-differences.md
 
 ### When a difference counts as shown
 
-The difference of the means over seeds is larger than twice its standard error and has the expected sign; otherwise
-it is reported as "no difference shown". (Same rule as erg and the 2026-11-26 record.)
+Changed 2026-12-12 by the maintainer's decision on one rule for every effect study (gal#18, question 1, option A;
+relayed on #66):
+
+- Two set-ups differ on a measure only when each is run with at least 5 seeds and their per-seed ranges (minimum to
+  maximum) do not overlap, in the expected direction. Otherwise the result is reported as "no difference shown".
+- A mean and its standard error may be reported as extra information. They do not decide it.
+
+The earlier rule, "the difference of the means over seeds is larger than twice its standard error", is replaced.
 
 ### Expected disadvantages of split control, recorded with the same weight
 

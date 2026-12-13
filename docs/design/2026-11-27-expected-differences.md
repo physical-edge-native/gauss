@@ -48,6 +48,8 @@ and changes no expectation. Published comparisons of split and central control d
 
 ## Rules already decided
 
+> The rule for "shown" below was replaced on 2026-12-12: two set-ups differ only when each has at least 5 seeds and their per-seed ranges do not overlap (maintainer decision, gal#18 option A, relayed on #66; see the scope record). Mean and standard error are extra information only.
+
 - **Shown**: the difference of the means over seeds is larger than twice its standard error and has the expected
   sign; otherwise "no difference shown", which is reported too.
 - **Quality Q**: set per robot after the central policy on that robot is trained and before the split form is
