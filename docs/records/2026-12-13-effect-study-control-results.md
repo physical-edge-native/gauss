@@ -54,11 +54,22 @@ the tables show under the shared rule for "differ".
 4. **H2 and H3 (computation per device and in total at Q).** These are not testable: no split network within the
    tried widths reached Q. Both widths fit `mlp-actor`'s limit (2,471 and 6,983 parameters per leg). Their computation
    is given in the design record and in `tests/test_computation.py`.
-5. **H4 and H6 (faults).**
-   - **Not run yet.** The design expected a split policy at Q, and there is none. H4's first threshold ("all seeds
-     within Q at 10 % loss") already fails without any fault.
-   - H6 compares the forms' command deviation under one faulty leg's sensors, and does not need Q.
-   - Whether to run them on the final policies is asked of the coordinator (below).
+5. **H4 and H6 (faults; section "Faults" below).** These were run on the first pair's final policies, by the
+   coordinator's decision of 2026-12-13 on #66. **The split policies are not at Q**, so no difference is a
+   like-for-like comparison.
+   - **H6, a faulty sensor:** with one leg's sensors frozen or noisy, the other three legs' command deviation shows
+     **no difference** between the forms (the ranges overlap). The expectation that the disturbance stays in the
+     faulty leg under the split form is **not shown**.
+   - **H4, message faults (split only):** at 10 % and 30 % loss and at 2 steps of extra delay, no seed falls. The
+     errors grow a little.
+     - The threshold "≤ 0.05 falls for ≥ 3 of 5 seeds" is met.
+     - The threshold "within Q" is not met, because the split form is not at Q even without faults. Its evaluation
+       errors do stay inside Q's numeric bounds.
+   - **H4, one leg's controller stopped:** the threshold is no fall in at least 3 of 5 seeds.
+     - The central form meets it: 3 of 5 seeds.
+     - The split form (not at Q) does not: 1 of 5 seeds.
+     - In the central form the fault stands for the part of the one computer that drives that leg. If the whole
+       computer stops, the whole robot stops; that is stated, not simulated.
 
 ## Per-seed tables
 
@@ -133,23 +144,60 @@ the tables show under the shared rule for "differ".
 | 24.6 T multiply-adds (effect-erg-split-64 at 20 M steps; updates 520 / 1627) | yaw_rate_err | 0.340, 0.288, 0.265, 0.314, 0.356 | 0.248, 0.290, 0.186, 0.276, 0.224 | no difference shown |
 | 24.6 T multiply-adds (effect-erg-split-64 at 20 M steps; updates 520 / 1627) | fall_rate | 0.037, 0.037, 0.008, 0.103, 0.103 | 0.030, 0.053, 0.000, 0.048, 0.000 | no difference shown |
 
+## Faults (H4 and H6): first pair, final policies; the split policies are not at Q
+
+- **Policies:** central 256-128-64 and split 32 × 32, 5 seeds each, at 20 M steps.
+- **Evaluation:** with the mean action (no exploration noise) and each run's own environment (base gait, clock,
+  sensors), on gauss.evaluate's 8 commands, 10 s each.
+- **Faults:** from 2 s to the end of each episode, on the front-left leg.
+- **Fixed before the runs** in `gauss/faults.py`:
+  - message loss 10 % and 30 %, and extra delay of 2 steps (split only);
+  - the leg's controller stopped, with its targets and messages held;
+  - the leg's joint sensors frozen;
+  - the leg's joint sensors given Gaussian noise of 0.05 rad, 1.0 rad/s and 0.1 of the force limit.
+- **Command deviation:** the root-mean-square difference of a leg's joint targets from the same episode without the
+  fault, until the first fall in either episode.
+- **Not Q's measure:** these evaluation errors come without exploration noise. They are not Q's training metrics and
+  are lower than them.
+- **Raw results:** store `stage1-runs`, commit `b0845df`, `effect-faults/`. Code: gauss `c84e232`.
+
+| fault | form | linear error (m/s), per seed | yaw error (rad/s), per seed | falls per minute, per seed |
+|---|---|---|---|---|
+| none | central | 0.012, 0.015, 0.016, 0.013, 0.015 | 0.049, 0.040, 0.058, 0.055, 0.049 | 0.000, 0.000, 0.000, 0.000, 0.000 |
+| none | split (not at Q) | 0.018, 0.024, 0.020, 0.021, 0.021 | 0.071, 0.108, 0.092, 0.097, 0.066 | 0.000, 0.000, 0.000, 0.000, 0.000 |
+| loss 10% | central | (no messages) | | |
+| loss 10% | split (not at Q) | 0.019, 0.024, 0.019, 0.021, 0.020 | 0.072, 0.109, 0.092, 0.098, 0.068 | 0.000, 0.000, 0.000, 0.000, 0.000 |
+| loss 30% | central | (no messages) | | |
+| loss 30% | split (not at Q) | 0.020, 0.025, 0.020, 0.021, 0.021 | 0.078, 0.111, 0.095, 0.100, 0.071 | 0.000, 0.000, 0.000, 0.000, 0.000 |
+| delay +2 steps | central | (no messages) | | |
+| delay +2 steps | split (not at Q) | 0.023, 0.026, 0.022, 0.024, 0.020 | 0.092, 0.109, 0.098, 0.104, 0.088 | 0.000, 0.000, 0.000, 0.000, 0.000 |
+| FL controller stopped | central | 0.051, 0.054, 0.049, 0.055, 0.056 | 0.141, 0.127, 0.096, 0.112, 0.097 | 0.750, 0.000, 1.500, 0.000, 0.000 |
+| FL controller stopped | split (not at Q) | 0.059, 0.045, 0.054, 0.058, 0.047 | 0.197, 0.188, 0.230, 0.223, 0.171 | 0.750, 3.750, 1.500, 1.500, 0.000 |
+| FL sensors frozen | central | 0.021, 0.025, 0.033, 0.023, 0.023 | 0.077, 0.064, 0.081, 0.071, 0.080 | 0.000, 0.000, 0.000, 0.000, 0.000 |
+| FL sensors frozen | split (not at Q) | 0.031, 0.035, 0.024, 0.031, 0.027 | 0.127, 0.157, 0.112, 0.123, 0.124 | 0.000, 2.250, 0.000, 0.000, 0.000 |
+| FL sensors noisy | central | 0.019, 0.021, 0.022, 0.015, 0.022 | 0.071, 0.058, 0.071, 0.065, 0.064 | 0.000, 0.000, 0.000, 0.000, 0.000 |
+| FL sensors noisy | split (not at Q) | 0.022, 0.027, 0.022, 0.025, 0.022 | 0.097, 0.118, 0.103, 0.121, 0.091 | 0.000, 0.000, 0.000, 0.000, 0.000 |
+
+Command deviation (rad) of the other three legs (mean of FR, RR, RL) and of the faulty leg (FL), per seed:
+
+| fault | central: other legs | split (not at Q): other legs | shared rule (other legs) | central: FL | split (not at Q): FL |
+|---|---|---|---|---|---|
+| FL controller stopped | 0.071, 0.065, 0.061, 0.067, 0.076 | 0.079, 0.052, 0.063, 0.087, 0.055 | no difference shown | 0.151, 0.154, 0.196, 0.189, 0.171 | 0.120, 0.104, 0.107, 0.100, 0.131 |
+| FL sensors frozen | 0.045, 0.042, 0.038, 0.041, 0.044 | 0.037, 0.044, 0.042, 0.040, 0.028 | no difference shown | 0.047, 0.051, 0.067, 0.055, 0.053 | 0.063, 0.059, 0.060, 0.052, 0.053 |
+| FL sensors noisy | 0.027, 0.028, 0.027, 0.021, 0.028 | 0.024, 0.026, 0.030, 0.029, 0.026 | no difference shown | 0.037, 0.033, 0.038, 0.027, 0.040 | 0.044, 0.046, 0.043, 0.050, 0.042 |
+
 ## Limits
 
-- **Training metrics only.** No separate evaluation without exploration noise was made. The design keeps that for
-  policies at Q.
+- **Training metrics for Q.** The fault evaluation is the only evaluation without exploration noise. It was made on
+  policies of which the split ones are not at Q.
+- **One fault leg and fixed fault levels.** The faults hit only the front-left leg, with one set of noise levels.
 - **One robot and one task:** erg's small robot, with erg's commands. The split form's failure to reach Q here says
   nothing yet about larger robots.
 - **Fixed settings:** one budget (20 M steps) and the same PPO settings for every run. A larger budget might change
   the second pair, whose curves had not settled. Only two widths were tried per form.
 - **Not measured** (§5 of the shared definitions): delay on hardware, real energy, ease of use.
 
-## Question for the coordinator (level 1)
+## Decided
 
-**Should H4 and H6 be run on the final policies, though the split form is not at Q?**
-
-- (a) **Run H6 and the fall-rate parts of H4** on the 20 M-step policies of the first pair: central 256-128-64 and
-  split 32 × 32, 5 seeds each.
-  - Report H4's "within Q" thresholds as not met, already without faults.
-  - This needs a short evaluation script with faults injected. It uses CPU only.
-- (b) **Stop here,** and report H4 and H6 as not testable.
-- **Recommended: (a).** H6 does not depend on Q, and the faults are a large part of what splitting is meant to give.
+- **Running H4 and H6 on the final policies** (asked here first): yes. Decided by the coordinator on 2026-12-13 (#66,
+  comment 7670787976).
