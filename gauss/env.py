@@ -195,6 +195,14 @@ class WalkEnv:
         # Effect study only (#66), not in CONFIG either: the base gait (gauss.gait), the same for both forms. Its joint
         # offsets are added to the targets, and the policies see its clock (period gauss.gait.PERIOD).
         self.base_gait = bool(self.cfg.get("base_gait"))
+        # Faults for evaluation only (#66, H4 and H6), not in CONFIG: from control step `start` of every episode, one
+        # leg (index in LEGS) has its controller stopped (its joint targets, and in the split form its learned message
+        # values, are held at their last values), or its joint sensors (position, velocity, load) frozen at their
+        # values at `start` or given Gaussian noise. Applied identically to both forms; the noise has its own generator.
+        self.stop_fault = self.cfg.get("stop_fault")  # {"leg": int, "start": int}
+        self.sensor_fault = self.cfg.get("sensor_fault")  # {"leg": int, "start": int, "mode": "freeze" | "noise",
+        #   "sigma": (rad, rad/s, share of the force limit)}
+        self.fault_rng = np.random.default_rng(np.random.SeedSequence([seed, env_id, 2]))
         if self.base_gait:
             assert robot in gait.ROBOTS, f"no base gait for {robot}"
             assert self.clock_period in (None, gait.PERIOD), "the base gait's clock has the gait's period"
@@ -264,6 +272,18 @@ class WalkEnv:
         q = d.qpos[self.qadr] - self.stand
         dq = d.qvel[self.vadr] * s["dof_vel"]
         load = self._actuator_force() / self.force_limit
+        f = self.sensor_fault
+        if f and self.t >= f["start"]:
+            j = self.leg_act[f["leg"]]
+            if f["mode"] == "freeze":
+                if self.t == f["start"] or self.frozen is None:
+                    self.frozen = (q[j].copy(), dq[j].copy(), load[j].copy())
+                q[j], dq[j], load[j] = self.frozen
+            else:
+                sq, sdq, sl = f["sigma"]
+                q[j] += self.fault_rng.normal(0.0, sq, len(j))
+                dq[j] += self.fault_rng.normal(0.0, sdq * s["dof_vel"], len(j))
+                load[j] += self.fault_rng.normal(0.0, sl, len(j))
         whole = imu_cmd + [q, dq, load, self.last_action]
         if self.with_contact:
             whole.append(self.contact[self.act_leg_foot].astype(float))
@@ -327,6 +347,8 @@ class WalkEnv:
         d.ctrl[:] = self.stand
         mujoco.mj_forward(m, d)
         self.t = 0
+        self.frozen = None
+        self.held = None
         self.last_action = np.zeros(self.nu)
         self.last_dq = d.qvel[self.vadr].copy()
         self.air_time = np.zeros(4)
@@ -348,6 +370,14 @@ class WalkEnv:
             a[self.leg_act] = legs[:, :LEG_JOINTS]
             self.learned = np.clip(legs[:, LEG_JOINTS:], -c["msg_clip"], c["msg_clip"])
         a = np.clip(a, -c["action_clip"], c["action_clip"])
+        g = self.stop_fault
+        if g and self.t >= g["start"]:
+            j = self.leg_act[g["leg"]]
+            if self.held is None:
+                self.held = (a[j].copy(), self.learned[g["leg"]].copy() if self.split else None)
+            a[j] = self.held[0]
+            if self.split:
+                self.learned[g["leg"]] = self.held[1]
         d.ctrl[:] = self.stand + c["action_scale"] * a
         if self.base_gait:
             d.ctrl[self.leg_act] += gait.offsets(self.t * self.dt, LEGS)
