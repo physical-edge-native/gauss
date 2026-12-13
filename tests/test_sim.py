@@ -2,7 +2,7 @@ import pytest
 
 from gauss import sim
 
-MASS = {"a2": (38.0, 42.0), "go2": (14.0, 16.5), "erg": (1.1, 1.3)}  # kg (A2 about 40 kg, Go2 about 15 kg, erg 1.2 kg)
+MASS = {"a2": (38.0, 42.0), "go2": (14.0, 16.5), "erg": (1.2, 1.4)}  # kg (A2 about 40 kg, Go2 about 15 kg, erg 1.33 kg at erg a8655b5)
 
 
 @pytest.mark.parametrize("robot", ["a2", "go2", "erg"])
