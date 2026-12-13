@@ -1,0 +1,28 @@
+{
+ "note": "Control effect study (#66; docs/design/2026-12-11-effect-study-control.md, decided 2026-12-12): both forms with the same base gait (--base-gait, gauss.gait, a classical part), the same sensors (foot contact on), budget and runner. One trial setting per form (equal hyperparameter trials): central at train.py default width 256-128-64, split 32 x 32 per leg (within the 8,192-parameter limit of mlp-actor). 5 seeds. Q unchanged (training lin_vel_err <= 0.035, yaw_rate_err <= 0.22, fall_rate <= 0.05, held 20 updates). Curves read at 5, 10 and 20 M steps and at equal operation counts; differ = non-overlapping per-seed ranges over 5 seeds. Written by an AI assistant.",
+ "budget_env_steps": 20000000,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": [
+  "--foot-contact",
+  "--base-gait"
+ ],
+ "grid": {
+  "robot": [
+   "erg"
+  ],
+  "form": [
+   "central"
+  ],
+  "hidden": [
+   null
+  ],
+  "seed": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ]
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "note": "Control effect study (#66), second trial setting (coordinator decision of 2026-12-13, level 1, recorded on #66): the specs rule that if either form misses Q, a further setting is tried on both forms alike (equal hyperparameter trials, 2 settings each; rule 1.5, smallest network that reaches Q). Same base gait, sensors, budget and runner as effect-erg-central.json and effect-erg-split.json. If split 64 x 64 still misses Q, the search stops there. Written by an AI assistant.",
+ "budget_env_steps": 20000000,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": [
+  "--foot-contact",
+  "--base-gait"
+ ],
+ "grid": {
+  "robot": [
+   "erg"
+  ],
+  "form": [
+   "split"
+  ],
+  "hidden": [
+   [
+    64,
+    64
+   ]
+  ],
+  "seed": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ]
+ }
+}
