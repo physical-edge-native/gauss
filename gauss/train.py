@@ -157,6 +157,31 @@ def computation(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden) -> di
             **msgs, "critic_training_only": mlp_size([critic_dim] + critic_hidden, 1)}
 
 
+def training_macs(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden, hp) -> dict:
+    """Multiply-adds of the networks in one PPO update (#66: the equal-computation points of the effect study).
+
+    Counted from the layer shapes, as PyTorch's FLOP counter counts them (matrix products only; tests/test_computation.py
+    checks it exactly). Per update, with N envs, T steps per env and B = N * T samples:
+    - rollout: the policy and the critic on every sample, and the critic once more per env for the last value;
+    - learning: epochs x B samples, each with the policy and critic forward, and backward. Backward through a layer
+      costs its forward twice (the weights' gradient and the input's), except that the first layer needs no input
+      gradient.
+    The environment (physics, and the base gait where used) is not counted."""
+    def fwd_bwd(dims, copies):  # (forward, backward) multiply-adds for `copies` evaluations of one MLP
+        f = sum(a * b for a, b in zip(dims[:-1], dims[1:]))
+        return copies * f, copies * (2 * f - dims[0] * dims[1])
+    if form == "split":
+        pf, pb = fwd_bwd([LEG_OBS] + hidden + [LEG_ACT], N_LEGS)
+    else:
+        pf, pb = fwd_bwd([obs_dim] + hidden + [act_dim], 1)
+    cf, cb = fwd_bwd([critic_dim] + critic_hidden + [1], 1)
+    n, t = hp["num_envs"], hp["steps_per_env"]
+    rollout = n * t * (pf + cf) + n * cf
+    learning = hp["epochs"] * n * t * (pf + cf + pb + cb)
+    return {"rollout": rollout, "learning": learning, "per_update": rollout + learning,
+            "per_env_step": (rollout + learning) / (n * t)}
+
+
 def param_digest(model) -> str:
     h = hashlib.sha256()
     for p in model.state_dict().values():
@@ -302,6 +327,8 @@ def main(argv=None):
                        "critic_obs_dim": critic_dim,
                        "computation": computation(args.form, obs_dim, act_dim, critic_dim, hidden,
                                                   hp["critic_hidden"]),
+                       "training_macs": training_macs(args.form, obs_dim, act_dim, critic_dim, hidden,
+                                                      hp["critic_hidden"], hp),
                        "torch": torch.__version__, "threads": args.threads, "commit": git_commit(),
                        "machine": machine.describe()}, f, indent=1)
     obs = torch.from_numpy(venv.obs())
