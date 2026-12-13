@@ -55,3 +55,12 @@ def test_training_on_ergs_robot_uses_ergs_task(tmp_path):
         env = json.load(f)["env"]
     assert env["command_ranges"]["vx"] == [-0.23, 0.23]
     assert train.env_config("a2") == train.CONFIG
+
+
+def test_max_noise_std_bounds_every_std(tmp_path):
+    """--max-noise-std (#76) keeps every action std at or below the bound; without it the run is unchanged."""
+    _run(tmp_path / "a", 0, 2, "--max-noise-std", "0.5")
+    s = torch.load(tmp_path / "a" / "last.pt", weights_only=False)
+    assert s["hp"]["max_noise_std"] == 0.5
+    assert float(s["model"]["log_std"].exp().max()) <= 0.5 + 1e-6
+    assert train.PPO["max_noise_std"] is None

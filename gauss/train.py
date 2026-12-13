@@ -47,6 +47,9 @@ PPO = {
     # policy nothing and an entropy bonus on them pushes their std up without limit (it reached about 31 in the
     # first run). Their std starts small (as erg's stds do) and they are left out of the entropy bonus.
     "msg_init_noise_std": 0.1,
+    # Upper bound on every action std, applied after each optimizer step; None leaves it free (the default). Added for
+    # Go2's diagnostics (#76), where with the entropy bonus the std grew from 1.0 to about 10.6 in 50 M steps.
+    "max_noise_std": None,
     "msg_in_entropy": False,
     "gamma": 0.99,
     "lam": 0.95,
@@ -243,6 +246,8 @@ def main(argv=None):
                     help=f"learning-rate schedule, default {PPO['schedule']}")
     ap.add_argument("--init-noise-std", type=float, default=None,
                     help=f"initial action noise of the joint targets, default {PPO['init_noise_std']}")
+    ap.add_argument("--max-noise-std", type=float, default=None,
+                    help="diagnostic (#76): bound every action std at this value after each update; default no bound")
     ap.add_argument("--msg-same-step", action="store_true",
                     help="split form, diagnostic only: messages arrive in the step they are sent (no one-step delay)")
     ap.add_argument("--reward-weight", action="append", default=[], metavar="NAME=VALUE",
@@ -263,7 +268,7 @@ def main(argv=None):
     hp = dict(PPO, num_envs=args.num_envs, num_workers=args.workers, steps_per_env=args.steps_per_env,
               form=args.form, hidden=hidden)
     del hp["split_hidden"]
-    for key in ("entropy_coef", "lr", "schedule", "init_noise_std"):
+    for key in ("entropy_coef", "lr", "schedule", "init_noise_std", "max_noise_std"):
         if getattr(args, key) is not None:
             hp[key] = getattr(args, key)
     env_cfg = env_config(args.robot, form=args.form, obs_foot_contact=args.foot_contact, msg_loss=args.msg_loss,
@@ -302,7 +307,7 @@ def main(argv=None):
         if s["robot"] != args.robot or s["seed"] != args.seed:
             raise SystemExit(f"{ckpt} is for robot {s['robot']}, seed {s['seed']}")
         same = ("form", "hidden", "critic_hidden", "num_envs", "steps_per_env", "entropy_coef", "schedule",
-                "init_noise_std")  # the number of workers may change
+                "init_noise_std", "max_noise_std")  # the number of workers may change
         if args.form == "split":
             same += ("msg_init_noise_std", "msg_in_entropy")
         if (any(s["hp"].get(k) != hp[k] for k in same) or s["env_config"] != env_cfg
@@ -451,6 +456,9 @@ def main(argv=None):
                 loss.backward()
                 nn.utils.clip_grad_norm_(ac.parameters(), hp["max_grad_norm"])
                 opt.step()
+                if hp["max_noise_std"] is not None:
+                    with torch.no_grad():
+                        ac.log_std.clamp_(max=float(np.log(hp["max_noise_std"])))
                 stats["loss_pi"] += l_pi.item()
                 stats["loss_v"] += l_v.item()
                 stats["entropy"] += ent.item()
