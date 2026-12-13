@@ -1,0 +1,8 @@
+{
+ "note": "Stage 2 at Go2's size (#76): pilot of one central seed at 50 M environment steps, by the coordinator's decision (a) of 2026-12-13. Its learning curve sets the per-run budget, written into the design record before any comparison run. gauss's task as at erg's size (no base gait, no gait clock), with foot contact; train.py's default width. Run in the cloud in chunks with scripts/stage1-chunk.sh (about 2,700 env steps/s: about 5.2 h). Written by an AI assistant.",
+ "budget_env_steps": 50000000,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": ["--foot-contact"],
+ "grid": {"robot": ["go2"], "form": ["central"], "hidden": [null], "seed": [0]}
+}
