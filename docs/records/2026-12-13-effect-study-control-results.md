@@ -56,7 +56,7 @@ the tables show under the shared rule for "differ".
    - This is the expected trade-off: a smaller network does more updates for the same computation. It does not make
      the split form reach Q.
 4. **H2 and H3 (computation per device and in total at Q).** These are not testable: no split network within the
-   tried widths reached Q. Both widths fit `mlp-actor`'s limit (2,471 and 6,983 parameters per leg). Their computation
+   tried widths reached Q. Both widths fit `mlp-actor`'s limit (2,535 and 7,111 parameters per leg, with the base gait's clock as input; corrected 2026-12-13, these were first given without the clock as 2,471 and 6,983). Their computation
    is given in the design record and in `tests/test_computation.py`.
 5. **H4 and H6 (faults; section "Faults" below).** These were run on the first pair's final policies, by the
    coordinator's decision of 2026-12-13 on #66. **The split policies are not at Q**, so no difference is a

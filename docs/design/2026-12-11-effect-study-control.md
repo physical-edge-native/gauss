@@ -21,10 +21,10 @@ the result of #25.
 | | Whole-body (central) | Per-leg split (neighbours only) |
 |---|---|---|
 | Controllers | 1 | 4, one per leg; weights shared |
-| Inputs | the whole-body observation (61 values) | the leg's own joints and contact, the body's IMU and command, and messages from its two neighbouring legs (36 values) |
+| Inputs | the whole-body observation (61 values; 63 with the base gait's clock) | the leg's own joints and contact, the body's IMU and command, and messages from its two neighbouring legs (36 values; 38 with the base gait's clock) |
 | Outputs | 12 joint targets | 3 joint targets and 4 learned message values per leg |
 | Messages | none | each leg sends 5 values (foot contact and 4 learned values) to each of its 2 neighbours, one control step late |
-| Critic (training only) | 61 → 256-128-64 → 1 | the same |
+| Critic (training only) | 61 → 256-128-64 → 1 (63 inputs with the base gait's clock) | the same |
 | Training | PPO, gauss's task and rewards, 20 M environment steps | the same |
 
 - **Robot:** erg's quadruped: erg's MuJoCo model `models/quadruped.xml` at erg commit `7c2f070` (2026-11-29, the
@@ -91,6 +91,19 @@ So, with gauss's task (no base gait) at erg's size:
 - A split controller at either width is within the 8,192-parameter limit of Dyne's `mlp-actor` (full variant); the
   central policy is not.
 - This is **not** a result about fitting on microcontrollers: neither split width reaches Q.
+- These counts are **without the base gait**, as in #25. The study's runs use the base gait, whose clock adds 2
+  inputs to every network (corrected 2026-12-13 after gal's check; the results do not change, because the results
+  script reads the sizes from each run's `config.json`). As run in the study (from the runs' `config.json`):
+
+| Policy as run in the study (base gait) | Controllers | Parameters per controller | Multiply-adds per controller per step | Robot total multiply-adds per step | Largest set of values alive at once, per device |
+|---|---|---|---|---|---|
+| central 63 → 256-128-64 → 12 | 1 | 58,316 | 57,856 | 57,856 | 384 |
+| central 63 → 512-256-128 → 12 | 1 | 198,540 | 197,632 | 197,632 | 768 |
+| split 38 → 32-32 → 7 | 4 | 2,535 | 2,464 | 9,856 | 70 |
+| split 38 → 64-64 → 7 | 4 | 7,111 | 6,976 | 27,904 | 128 |
+
+  The base gait itself (a classical part) adds 6 transcendental functions and 8 multiplications per leg and step.
+
 - The second count for §3.2 is in place: `tests/test_computation.py` (#68) checks the multiply-adds against PyTorch's
   FLOP counter and the parameters against the real networks, exactly, for both forms.
 
