@@ -1,0 +1,8 @@
+{
+ "note": "Stage 2 at Go2's size (#76), diagnostic, not a trial: the pilot (go2-central-pilot.json) learned only to stand, with the action std growing to 10.6. Coordinator's decision (a) of 2026-12-13: one seed, 10 M steps, one change from the pilot: initial action std 0.5 (pilot 1.0). Chosen if the 20-update mean linear error at 10 M is at least 0.05 m/s below the standing error (about 0.45 m/s). Written by an AI assistant.",
+ "budget_env_steps": 10000000,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": ["--foot-contact", "--init-noise-std", "0.5"],
+ "grid": {"robot": ["go2"], "form": ["central"], "hidden": [null], "seed": [0]}
+}
