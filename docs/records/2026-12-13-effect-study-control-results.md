@@ -1,5 +1,9 @@
 # Control effect study at erg's size: results of the runs (2026-12-13)
 
+> **erg commit** (added 2026-12-13, #74): All runs and faults here were measured on erg's model at erg `7c2f070`. On 2026-12-13
+> gauss moved to erg `a8655b5` (heavier body, two more collision boxes; total mass 1.199 to 1.326 kg). The study was not re-run (coordinator's decision on #74); its results stay tied to `7c2f070`.
+> See [the check against erg at `a8655b5`](2026-12-13-check-against-erg.md).
+
 Written by an AI assistant (Claude Code). Issue #66. Design record: [2026-12-11-effect-study-control](../design/2026-12-11-effect-study-control.md)
 (decided 2026-12-12, merged in #67). This record reports every run. It claims no advantage of either form beyond what
 the tables show under the shared rule for "differ".

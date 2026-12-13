@@ -22,7 +22,7 @@ import math
 
 import numpy as np
 
-# erg.design and erg.gait at erg 7c2f070 (body layout L1).
+# erg.design and erg.gait at erg 7c2f070 (body layout L1); unchanged at a8655b5 (#74).
 THIGH = 0.095  # m, hip flexion shaft to knee
 SHANK = 0.100  # m, knee to the centre of the foot
 STAND_DEPTH = 0.140  # m, standing: foot centre below the hip flexion shaft
