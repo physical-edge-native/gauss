@@ -27,6 +27,8 @@ Robots: Unitree A2 size (main, about 40 kg) and Go2 size (about 15 kg).
 
 ## When a difference counts as shown
 
+> The rule for "shown" below was replaced on 2026-12-12: two set-ups differ only when each has at least 5 seeds and their per-seed ranges do not overlap (maintainer decision, gal#18 option A, relayed on #66; see the scope record). Mean and standard error are extra information only.
+
 The difference of the means over seeds is larger than twice its standard error, and has the expected sign. Otherwise
 the result is reported as "no difference shown", which is a result too. (Same rule as erg.)
 
