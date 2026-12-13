@@ -170,3 +170,22 @@ def test_command_obs_scale_override(tmp_path):
     default = train.CONFIG["obs_scales"]["command"]
     same = _run(tmp_path / "same", 0, 2, "--command-obs-scale", ",".join(str(x) for x in default))
     assert same == _run(tmp_path / "default", 0, 2)
+
+
+def test_gait_clock_diagnostic(model, tmp_path):
+    """#25, diagnostic only: gait_clock_period adds (sin, cos) of a shared clock to the whole-body observation and to
+    every leg's observation; without it the observation is unchanged."""
+    plain = WalkEnv("a2", 0, 0, {"form": "split"}, model=model)
+    env = WalkEnv("a2", 0, 0, {"form": "split", "gait_clock_period": 0.4}, model=model)
+    assert env.critic_dim == plain.critic_dim + 2 and env.obs_dim == plain.obs_dim + 2 + N_LEGS * 2
+    obs = env.step(np.zeros(env.act_dim))[0]
+    ph = 2 * np.pi * env.dt / 0.4
+    leg_obs = LEG_OBS + 2
+    np.testing.assert_allclose(obs[9:11], [np.sin(ph), np.cos(ph)])  # after angular velocity, gravity and command
+    legs = obs[env.critic_dim:].reshape(N_LEGS, leg_obs)
+    at = 4 * LEG_JOINTS + 1 + 9  # after the leg's own joints, foot contact, angular velocity, gravity and command
+    for leg in legs:
+        np.testing.assert_allclose(leg[at:at + 2], [np.sin(ph), np.cos(ph)])
+    ac = train.make_model("split", env.obs_dim, env.act_dim, env.critic_dim, [8, 8], [8], 1.0, 0.1)
+    assert ac.actor[0].in_features == leg_obs
+    _run(tmp_path / "clock", 0, 1, "--gait-clock-period", "0.4")
