@@ -1,0 +1,27 @@
+{
+ "note": "Stage 2 at Go2's size (#76): second pilot, one central seed at 50 M environment steps. The first pilot (go2-central-pilot.json) only learned to stand. Of the three diagnostics of decision (a), the bounded-std one (entropy 0, every action std bounded at 1.0) reached a linear error of 0.209 m/s at 10 M, below the 0.40 m/s rule; this pilot uses that setting, and its learning curve sets the per-run budget (design record of #81). Written by an AI assistant.",
+ "budget_env_steps": 50000000,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": [
+  "--foot-contact",
+  "--entropy-coef",
+  "0",
+  "--max-noise-std",
+  "1.0"
+ ],
+ "grid": {
+  "robot": [
+   "go2"
+  ],
+  "form": [
+   "central"
+  ],
+  "hidden": [
+   null
+  ],
+  "seed": [
+   0
+  ]
+ }
+}
