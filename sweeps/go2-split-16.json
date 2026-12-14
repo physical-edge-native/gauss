@@ -1,0 +1,34 @@
+{
+ "note": "Stage 2 at Go2's size (#76): the width search of the neighbours-only split form, first width (16 x 16 per leg), 5 seeds, the same budget (50 M environment steps), sensors, runner and training setting (entropy 0, every action std bounded at 1.0, foot contact) as go2-central.json. Q at Go2's size (option A, coordinator 2026-12-14, set before any split run): training lin_vel_err <= 0.25, yaw_rate_err <= 0.20, fall_rate <= 0.10, held 20 updates. A width reaches Q when at least 3 of its 5 seeds do; the search goes up (32, 48, 64, 128, 256) only while it does not (docs/design/2026-12-13-go2-stage2.md, section 5). Written by an AI assistant.",
+ "budget_env_steps": 50000000,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": [
+  "--foot-contact",
+  "--entropy-coef",
+  "0",
+  "--max-noise-std",
+  "1.0"
+ ],
+ "grid": {
+  "robot": [
+   "go2"
+  ],
+  "form": [
+   "split"
+  ],
+  "hidden": [
+   [
+    16,
+    16
+   ]
+  ],
+  "seed": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ]
+ }
+}
