@@ -1,0 +1,30 @@
+{
+ "note": "Stage 2 at Go2's size (#76): the central form, seeds 1-4 at the budget of 50 M environment steps set from the second pilot (design record docs/design/2026-12-13-go2-stage2.md, #81). Seed 0 is the second pilot itself (go2-central-pilot-2.json), which counts as one of the five seeds because the budget is 50 M. Training setting: entropy 0, every action std bounded at 1.0, foot contact. Q at Go2's size is set from the five seeds before any split run. Written by an AI assistant.",
+ "budget_env_steps": 50000000,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": [
+  "--foot-contact",
+  "--entropy-coef",
+  "0",
+  "--max-noise-std",
+  "1.0"
+ ],
+ "grid": {
+  "robot": [
+   "go2"
+  ],
+  "form": [
+   "central"
+  ],
+  "hidden": [
+   null
+  ],
+  "seed": [
+   1,
+   2,
+   3,
+   4
+  ]
+ }
+}
