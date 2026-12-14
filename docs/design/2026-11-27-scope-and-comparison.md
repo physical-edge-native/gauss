@@ -177,6 +177,7 @@ already decided in [the expected differences](2026-11-26-expected-differences.md
 | Robot | Q (training metrics, `gauss.quality`) | Fixed | Set from |
 |---|---|---|---|
 | erg's size | `lin_vel_err` ≤ 0.035 m/s, `yaw_rate_err` ≤ 0.22 rad/s, `fall_rate` ≤ 0.05, held 20 consecutive updates | 2026-12-04, maintainer (option A, #25) | central policy, 5 seeds, gauss `81fcedf`; [record](../records/2026-12-04-erg-central-and-q.md) |
+| Go2's size | `lin_vel_err` ≤ 0.25 m/s, `yaw_rate_err` ≤ 0.20 rad/s, `fall_rate` ≤ 0.10, held 20 consecutive updates; a set-up reaches Q at ≥3 of 5 seeds | 2026-12-14, coordinator (option A, #76) | central policy, 5 seeds (3 reach Q), gauss `9a23b3b`; [record](../records/2026-12-14-go2-central-and-q.md) |
 
 ### When a difference counts as shown
 
