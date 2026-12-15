@@ -1,6 +1,6 @@
 ### Stage 1 progress: go2-split-32.json
 
-Updated 2026-12-15T18:28+00:00. 4 of 5 runs finished.
+Updated 2026-12-15T19:53+00:00. 4 of 5 runs finished.
 
 | run | state | updates | env steps | CPU h | linear error (m/s) | yaw error (rad/s) | fall rate |
 |---|---|---|---|---|---|---|---|
@@ -8,4 +8,4 @@ Updated 2026-12-15T18:28+00:00. 4 of 5 runs finished.
 | go2-split-32x32-s1 | finished | 4070/4070 | 50,012,160 | 11.7 | 0.443 | 0.256 | 0.083 |
 | go2-split-32x32-s2 | finished | 4070/4070 | 50,012,160 | 11.1 | 0.456 | 0.249 | 0.000 |
 | go2-split-32x32-s3 | finished | 4070/4070 | 50,012,160 | 11.7 | 0.467 | 0.252 | 0.000 |
-| go2-split-32x32-s4 | waiting | 0/4070 | 0 | – | – | – | – |
+| go2-split-32x32-s4 | started | 1939/4070 | 23,826,432 | 5.0 | 0.455 | 0.260 | 0.182 |
