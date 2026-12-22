@@ -421,3 +421,8 @@ u4030 steps=49520640 wall=22708s cpu=78862.5 R=17.185 L=1000.0 lin=0.4456 yaw=0.
 u4040 steps=49643520 wall=22767s cpu=79067.9 R=16.144 L=973.7 lin=0.4467 yaw=0.2805 fall=0.067 vx=0.009 lr=2.25e-05 std=0.2139 roll=4.935 upd=0.903
 u4050 steps=49766400 wall=22825s cpu=79269.4 R=16.211 L=938.1 lin=0.4405 yaw=0.2672 fall=0.067 vx=0.015 lr=3.38e-05 std=0.2138 roll=5.004 upd=0.912
 done 4050 49766400 00fe10fce7a1602e
+# 2026-12-22T06:08:05+00:00 /tmp/claude-0/-home-user-gauss/036e3e5e-d8f0-55ee-81f3-33501cbf8d0a/scratchpad/venv/bin/python -m gauss.train --out .stage1-store/go2-split-256/go2-split-256x256-s4 --resume --robot go2 --form split --seed 4 --updates 4070 --num-envs 512 --steps-per-env 24 --workers 4 --threads 4 --hidden 256,256 --foot-contact --entropy-coef 0 --max-noise-std 1.0 --minutes 85.0
+resumed at update 4050, 49766400 env steps
+u4060 steps=49889280 wall=22884s cpu=79474.8 R=15.465 L=1000.0 lin=0.4169 yaw=0.2718 fall=0.0 vx=0.011 lr=2.25e-05 std=0.2137 roll=4.95 upd=1.005
+u4070 steps=50012160 wall=22942s cpu=79678.6 R=16.591 L=1000.0 lin=0.4326 yaw=0.2599 fall=0.0 vx=0.02 lr=3.38e-05 std=0.2135 roll=4.955 upd=0.936
+done 4070 50012160 3c9f3227f348cc7e
