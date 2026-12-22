@@ -1,0 +1,34 @@
+{
+ "note": "Stage 2 at Go2's size (#76): equal hyperparameter trials (docs/design/2026-12-13-go2-stage2.md, section 5, step 4). The split form's width search used six widths (16, 32, 48, 64, 128, 256) and reached Q at none of them, so the central form is also run at six width settings from the same list, starting from 256-128-64 (go2-central.json and go2-central-pilot-2.json) and going down: this is the third, 64-64. The search stops after two widths in a row where the central form reaches Q in fewer than 3 of 5 seeds (coordinator 2026-12-22). 5 seeds, the same budget (50 M environment steps), sensors, runner and training setting (entropy 0, every action std bounded at 1.0, foot contact) as go2-central.json. Every seed is reported against Q at Go2's size (option A, coordinator 2026-12-14). Written by an AI assistant.",
+ "budget_env_steps": 50000000,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": [
+  "--foot-contact",
+  "--entropy-coef",
+  "0",
+  "--max-noise-std",
+  "1.0"
+ ],
+ "grid": {
+  "robot": [
+   "go2"
+  ],
+  "form": [
+   "central"
+  ],
+  "hidden": [
+   [
+    64,
+    64
+   ]
+  ],
+  "seed": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ]
+ }
+}
