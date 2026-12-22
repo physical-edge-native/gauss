@@ -1,0 +1,2 @@
+# 2026-12-22T21:12:04+00:00 /tmp/claude-0/-home-user-gauss/036e3e5e-d8f0-55ee-81f3-33501cbf8d0a/scratchpad/venv/bin/python -m gauss.train --out .stage1-store/go2-central-128/go2-central-128x128-s3 --resume --robot go2 --form central --seed 3 --updates 4070 --num-envs 512 --steps-per-env 24 --workers 4 --threads 4 --hidden 128,128 --foot-contact --entropy-coef 0 --max-noise-std 1.0 --minutes 85.0
+u1 steps=12288 wall=3s cpu=12.8 R=0.129 L=20.5 lin=0.5588 yaw=0.4717 fall=1.0 vx=-0.136 lr=1.00e-03 std=0.9903 roll=3.265 upd=0.228
