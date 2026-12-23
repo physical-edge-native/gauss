@@ -1,0 +1,8 @@
+# 2026-12-23T01:38:49+00:00 /tmp/claude-0/-home-user-gauss/036e3e5e-d8f0-55ee-81f3-33501cbf8d0a/scratchpad/venv/bin/python -m gauss.train --out .stage1-store/go2-central-64/go2-central-64x64-s1 --resume --robot go2 --form central --seed 1 --updates 4070 --num-envs 512 --steps-per-env 24 --workers 4 --threads 4 --hidden 64,64 --foot-contact --entropy-coef 0 --max-noise-std 1.0 --minutes 85.0
+u1 steps=12288 wall=3s cpu=12.0 R=0.101 L=20.4 lin=0.5199 yaw=0.4662 fall=1.0 vx=-0.166 lr=1.50e-03 std=0.9885 roll=2.936 upd=0.197
+u10 steps=122880 wall=31s cpu=119.1 R=1.417 L=213.2 lin=0.4636 yaw=0.4152 fall=1.0 vx=-0.043 lr=1.98e-03 std=0.8712 roll=2.968 upd=0.185
+u20 steps=245760 wall=64s cpu=242.5 R=None L=None lin=0.4758 yaw=0.3709 fall=None vx=-0.026 lr=2.96e-03 std=0.7594 roll=3.042 upd=0.184
+u30 steps=368640 wall=96s cpu=367.7 R=None L=None lin=0.4681 yaw=0.3192 fall=None vx=-0.019 lr=1.98e-03 std=0.6801 roll=3.101 upd=0.194
+u40 steps=491520 wall=130s cpu=494.1 R=8.696 L=938.8 lin=0.4449 yaw=0.3073 fall=1.0 vx=-0.002 lr=2.60e-04 std=0.624 roll=3.116 upd=0.245
+u50 steps=614400 wall=163s cpu=621.4 R=12.459 L=1000.0 lin=0.4505 yaw=0.2956 fall=0.0 vx=0.007 lr=1.73e-04 std=0.5527 roll=3.119 upd=0.185
+u60 steps=737280 wall=196s cpu=748.7 R=4.603 L=496.7 lin=0.4523 yaw=0.2794 fall=0.857 vx=0.011 lr=8.65e-04 std=0.5229 roll=3.171 upd=0.208
