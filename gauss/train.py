@@ -258,8 +258,8 @@ def main(argv=None):
     ap.add_argument("--gait-clock-period", type=float, default=None, metavar="SECONDS",
                     help="diagnostic only (#25): add a shared gait clock (sin, cos) with this period to the observation")
     ap.add_argument("--base-gait", action="store_true",
-                    help="effect study only (#66): add erg's base gait (gauss.gait) to the targets, and its clock to the "
-                         "observation; the same for both forms")
+                    help="effect study (#66) and stage 2b at Go2's size (#95) only: add the robot's base gait (gauss.gait) "
+                         "to the targets, and its clock to the observation; the same for both forms")
     args = ap.parse_args(argv)
     if args.hidden is None:
         hidden = list(PPO["hidden"] if args.form == "central" else PPO["split_hidden"])

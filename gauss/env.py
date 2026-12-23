@@ -193,7 +193,7 @@ class WalkEnv:
         # whole-body observation and in every leg's observation.
         self.clock_period = self.cfg.get("gait_clock_period")
         # Effect study only (#66), not in CONFIG either: the base gait (gauss.gait), the same for both forms. Its joint
-        # offsets are added to the targets, and the policies see its clock (period gauss.gait.PERIOD).
+        # offsets are added to the targets, and the policies see its clock (period gauss.gait.period(robot)).
         self.base_gait = bool(self.cfg.get("base_gait"))
         # Faults for evaluation only (#66, H4 and H6), not in CONFIG: from control step `start` of every episode, one
         # leg (index in LEGS) has its controller stopped (its joint targets, and in the split form its learned message
@@ -205,8 +205,8 @@ class WalkEnv:
         self.fault_rng = np.random.default_rng(np.random.SeedSequence([seed, env_id, 2]))
         if self.base_gait:
             assert robot in gait.ROBOTS, f"no base gait for {robot}"
-            assert self.clock_period in (None, gait.PERIOD), "the base gait's clock has the gait's period"
-            self.clock_period = gait.PERIOD
+            assert self.clock_period in (None, gait.period(robot)), "the base gait's clock has the gait's period"
+            self.clock_period = gait.period(robot)
         self.n_clock = 2 if self.clock_period else 0
         self.critic_dim = 9 + 4 * self.nu + 4 * self.with_contact + self.n_clock  # the whole-body observation
         if self.split:
@@ -380,7 +380,7 @@ class WalkEnv:
                 self.learned[g["leg"]] = self.held[1]
         d.ctrl[:] = self.stand + c["action_scale"] * a
         if self.base_gait:
-            d.ctrl[self.leg_act] += gait.offsets(self.t * self.dt, LEGS)
+            d.ctrl[self.leg_act] += gait.offsets(self.t * self.dt, LEGS, self.robot)
         mujoco.mj_step(m, d, nstep=self.nstep)
         self.t += 1
 
