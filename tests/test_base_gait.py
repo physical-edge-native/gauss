@@ -50,3 +50,35 @@ def test_counted_as_a_classical_part():
     assert central["classical"]["base_gait"]["robot"] == split["classical"]["base_gait"]["robot"]
     assert central["classical"]["base_gait"]["per_controller"]["multiplications"] == 4 * 8
     assert split["classical"]["base_gait"]["per_controller"]["multiplications"] == 8
+
+
+def test_go2_gait_is_ergs_scaled():
+    """#95: Go2's base gait starts from Go2's standing pose and is erg's pattern at Go2's size."""
+    np.testing.assert_allclose(gait.stand_angles("go2"), sim.STAND_POSE["go2"][1:], rtol=0, atol=1e-12)
+    scale = 0.244 / 0.151
+    assert gait.period("go2") == pytest.approx(gait.PERIOD * scale ** 0.5)
+    assert gait.GAITS["go2"]["step_height"] == pytest.approx(gait.STEP_HEIGHT * scale)
+    # On the ground half the legs stay at the standing pose; in the air the foot rises by the step height.
+    assert gait.leg_offsets(0.25, "go2") == (0.0, 0.0, 0.0)
+    g = gait.GAITS["go2"]
+    stand = np.array(sim.STAND_POSE["go2"])
+    _, flex, knee = stand + gait.leg_offsets(0.75, "go2")
+    x, z = gait.foot_position(flex, knee, g["thigh"], g["shank"])
+    assert x == pytest.approx(g["foot_x"], abs=1e-12)
+    assert z == pytest.approx(-g["stand_depth"] + g["step_height"], abs=1e-12)
+    # erg's gait is unchanged by the default robot argument.
+    assert gait.offsets(0.3, LEGS).tolist() == gait.offsets(0.3, LEGS, "erg").tolist()
+
+
+@pytest.mark.parametrize("form", ["central", "split"])
+def test_go2_env_adds_its_gait(form):
+    env = WalkEnv("go2", config=env_config("go2", form=form, obs_foot_contact=True, base_gait=True))
+    assert env.clock_period == gait.period("go2")
+    env.reset()
+    for _ in range(int(0.6 * gait.period("go2") / env.dt)):
+        t = env.t * env.dt
+        env.step(np.zeros(env.act_dim))
+        expected = env.stand.copy()
+        expected[env.leg_act] += gait.offsets(t, LEGS, "go2")
+        np.testing.assert_array_equal(env.d.ctrl, expected)
+    assert np.abs(env.d.ctrl - env.stand).max() > 0

@@ -1,0 +1,36 @@
+{
+ "note": "Stage 2b at Go2's size (#95; docs/design/2026-12-24-go2-base-gait.md; coordinator decision (b) on #76, 2026-12-23): the central form at 256-128-64 with the base gait (--base-gait, gauss.gait scaled to Go2, a classical part, gal 1.6), the same for both forms. Same budget (50 M environment steps), sensors, runner and training setting (entropy 0, every action std bounded at 1.0, foot contact) as stage 2. Q unchanged (training lin_vel_err <= 0.25, yaw_rate_err <= 0.20, fall_rate <= 0.10, held 20 updates; at least 3 of 5 seeds). One setting per form, no width search. Deadline 2027-01-24. Written by an AI assistant.",
+ "budget_env_steps": 50000000,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": [
+  "--foot-contact",
+  "--entropy-coef",
+  "0",
+  "--max-noise-std",
+  "1.0",
+  "--base-gait"
+ ],
+ "grid": {
+  "robot": [
+   "go2"
+  ],
+  "form": [
+   "central"
+  ],
+  "hidden": [
+   [
+    256,
+    128,
+    64
+   ]
+  ],
+  "seed": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ]
+ }
+}
