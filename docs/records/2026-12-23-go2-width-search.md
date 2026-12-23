@@ -10,6 +10,8 @@ Written by an AI assistant (Claude Code) in a scheduled night run. Part of #76. 
   hidden layer). 0 of 30 seeds reached Q.
 - **Central form: Q was reached at 256-128-64 only** (3 of 5 seeds). It reached Q in 0 of 3 seeds at 128-128 and
   in 1 of 4 seeds at 64-64. The search stopped after these two misses in a row (the stop rule below).
+- **The central widths below 256-128-64 were stopped early and are not fully measured.** 128-128 has 3 of 5 seeds
+  and 64-64 has 4 of 5. 48-48, 32-32 and 16-16 were not run.
 - Every seed that missed Q, split or central, ends with a linear error of about 0.40–0.47 m/s. A robot standing
   still has about 0.44 m/s on these commands. So these seeds learned to stand and did not walk.
 - All of this holds under one training setting (below). It is not a finding about the split form in general.
@@ -133,8 +135,7 @@ width, so the number is the 6 widths it was given. The central form would then r
 - **Deviation 1 (coordinator, 2026-12-22).** 128-128: 0 of 3 seeds reached Q. Seeds 3 and 4 were not run because
   they cannot change the verdict. Seed 3 was stopped at update 5. They can be run later if CPU time is left before
   2027-01-24.
-- **Deviation 2 (2026-12-23, recorded by the night run in the same way as deviation 1; the coordinator can
-  overrule it on #76).** 64-64: 1 of 4 seeds reached Q. Seed 4 was not run because 64-64 can no longer reach 3 of
+- **Deviation 2 (coordinator, 2026-12-23).** 64-64: 1 of 4 seeds reached Q. Seed 4 was not run because 64-64 can no longer reach 3 of
   5. It can be run later on the same terms.
 
 ## What this shows and what it does not
