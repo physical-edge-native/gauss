@@ -405,3 +405,15 @@ u3960 steps=48660480 wall=15185s cpu=52380.4 R=17.181 L=909.0 lin=0.4484 yaw=0.1
 u3970 steps=48783360 wall=15230s cpu=52531.8 R=17.564 L=1000.0 lin=0.4237 yaw=0.1976 fall=0.0 vx=0.013 lr=7.59e-05 std=0.1538 roll=4.103 upd=0.297
 u3980 steps=48906240 wall=15271s cpu=52674.6 R=15.766 L=933.8 lin=0.4438 yaw=0.2024 fall=0.188 vx=0.01 lr=5.06e-05 std=0.1537 roll=3.989 upd=0.315
 done 3988 49004544 e4ad21006e68ced0
+# 2026-12-23T10:19:47+00:00 /tmp/claude-0/-home-user-gauss/036e3e5e-d8f0-55ee-81f3-33501cbf8d0a/scratchpad/venv/bin/python -m gauss.train --out .stage1-store/go2-central-64/go2-central-64x64-s2 --resume --robot go2 --form central --seed 2 --updates 4070 --num-envs 512 --steps-per-env 24 --workers 4 --threads 4 --hidden 64,64 --foot-contact --entropy-coef 0 --max-noise-std 1.0 --minutes 85.0
+resumed at update 3988, 49004544 env steps
+u3990 steps=49029120 wall=15313s cpu=52819.1 R=19.07 L=1000.0 lin=0.4544 yaw=0.204 fall=0.0 vx=0.017 lr=3.38e-05 std=0.1537 roll=4.011 upd=0.306
+u4000 steps=49152000 wall=15354s cpu=52959.4 R=13.86 L=774.8 lin=0.4344 yaw=0.1902 fall=0.333 vx=0.018 lr=5.06e-05 std=0.1533 roll=3.333 upd=0.241
+u4010 steps=49274880 wall=15394s cpu=53091.6 R=15.724 L=937.2 lin=0.4653 yaw=0.2039 fall=0.222 vx=0.012 lr=5.06e-05 std=0.1532 roll=3.561 upd=0.232
+u4020 steps=49397760 wall=15431s cpu=53219.6 R=15.897 L=896.3 lin=0.4311 yaw=0.1922 fall=0.231 vx=0.017 lr=5.06e-05 std=0.1532 roll=3.366 upd=0.28
+u4030 steps=49520640 wall=15470s cpu=53349.6 R=16.73 L=936.6 lin=0.4264 yaw=0.1981 fall=0.267 vx=0.011 lr=1.71e-04 std=0.153 roll=3.917 upd=0.29
+u4040 steps=49643520 wall=15510s cpu=53488.0 R=18.472 L=928.8 lin=0.4203 yaw=0.1975 fall=0.083 vx=0.01 lr=5.06e-05 std=0.1528 roll=4.097 upd=0.34
+u4050 steps=49766400 wall=15552s cpu=53632.3 R=17.196 L=903.9 lin=0.45 yaw=0.2003 fall=0.25 vx=0.015 lr=5.06e-05 std=0.1528 roll=4.208 upd=0.253
+u4060 steps=49889280 wall=15597s cpu=53785.8 R=16.291 L=908.9 lin=0.4316 yaw=0.1967 fall=0.118 vx=0.007 lr=1.14e-04 std=0.1527 roll=4.001 upd=0.29
+u4070 steps=50012160 wall=15640s cpu=53933.5 R=17.942 L=899.9 lin=0.4387 yaw=0.2161 fall=0.286 vx=0.008 lr=1.14e-04 std=0.1526 roll=3.628 upd=0.233
+done 4070 50012160 7ba01cf4d0bf8c75
