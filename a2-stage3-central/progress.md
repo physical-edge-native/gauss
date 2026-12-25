@@ -1,10 +1,10 @@
 ### Stage 1 progress: a2-stage3-central.json
 
-Updated 2026-12-25T07:41+00:00. 0 of 5 runs finished.
+Updated 2026-12-25T08:42+00:00. 1 of 5 runs finished.
 
 | run | state | updates | env steps | CPU h | linear error (m/s) | yaw error (rad/s) | fall rate |
 |---|---|---|---|---|---|---|---|
-| a2-central-256x128x64-s0 | started | 2317/4070 | 28,471,296 | 4.9 | 0.087 | 0.061 | 0.000 |
+| a2-central-256x128x64-s0 | finished | 4070/4070 | 50,012,160 | 8.4 | 0.092 | 0.051 | 0.000 |
 | a2-central-256x128x64-s1 | waiting | 0/4070 | 0 | – | – | – | – |
 | a2-central-256x128x64-s2 | waiting | 0/4070 | 0 | – | – | – | – |
 | a2-central-256x128x64-s3 | waiting | 0/4070 | 0 | – | – | – | – |
