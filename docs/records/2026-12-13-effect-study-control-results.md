@@ -3,6 +3,12 @@
 > **erg commit** (added 2026-12-13, #74): All runs and faults here were measured on erg's model at erg `7c2f070`. On 2026-12-13
 > gauss moved to erg `a8655b5` (heavier body, two more collision boxes; total mass 1.199 to 1.326 kg). The study was not re-run (coordinator's decision on #74); its results stay tied to `7c2f070`.
 > See [the check against erg at `a8655b5`](2026-12-13-check-against-erg.md).
+>
+> **erg model revision 3** (added 2026-12-25, #97): erg#205 makes erg's MuJoCo model revision 3 (fuse and relay holder
+> under the torso; body mass 1.3255 to 1.328 kg, centre of mass x 2.0 to 0.5 mm). gauss **stays on revision 2**
+> (`a8655b5`) for now. Stage 2b (#95) is running on Go2 and should finish on one unchanged code and model set, so the
+> pin does not move in the middle of it (coordinator's default on #97, level 1). Moving the pin to revision 3 will be its own
+> pull request between studies; runs already recorded keep the revision they used, and nothing here is re-run.
 
 Written by an AI assistant (Claude Code). Issue #66. Design record: [2026-12-11-effect-study-control](../design/2026-12-11-effect-study-control.md)
 (decided 2026-12-12, merged in #67). This record reports every run. It claims no advantage of either form beyond what
