@@ -1,0 +1,34 @@
+{
+ "note": "Stage 3 at A2's size (#100): the split form, 64-64 per leg, 5 seeds, 50 M environment steps, gauss's own task (no base gait). Runs only if the central form reaches Q; stops when 3 seeds miss Q. Design: docs/design/2026-12-25-a2-stage3.md. Written by an AI assistant.",
+ "budget_env_steps": 50000000,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": [
+  "--foot-contact",
+  "--entropy-coef",
+  "0",
+  "--max-noise-std",
+  "1.0"
+ ],
+ "grid": {
+  "robot": [
+   "a2"
+  ],
+  "form": [
+   "split"
+  ],
+  "hidden": [
+   [
+    64,
+    64
+   ]
+  ],
+  "seed": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ]
+ }
+}
