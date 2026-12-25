@@ -17,6 +17,9 @@ stop rule are those of [the stage 2b design](../design/2026-12-24-go2-base-gait.
   did not leave the standing solution.
 - The "differ" rule needs 5 seeds per set-up. The split form has 3, so no comparison under that rule is made here.
   The tables report every seed that ran.
+- **This is a result against the split form, PENA's approach, and is reported with the same weight as a result for
+  it would be.** Split did not reach Q in 3 of 3 seeds, and the study stopped by its rule. Central reached Q in 5 of
+  5. Seeds 3 and 4 of the split form will not be run (coordinator's decision, level 1, 2026-12-25).
 - All of this holds under one training setting and one base gait, scaled from erg's and not tuned for Go2. It is not
   a finding about the split form in general.
 
@@ -69,8 +72,9 @@ these commands (stage 2 record).
 
 1. **Split seeds 3 and 4 were not run.** After seeds 0–2 missed Q, at most 2 of 5 seeds could reach it, so the
    split form misses Q whatever seeds 3 and 4 do. The design says the study stops when split 64 misses Q. Running
-   them would cost about 32 CPU h. They would be needed only for a comparison under the "differ" rule. Decided by
-   the night agent (level 0, the same reading of the stop rule as in stage 2). The coordinator can ask for them.
+   them would cost about 32 CPU h. They would be needed only for a comparison under the "differ" rule. The night
+   agent stopped (level 0, the same reading of the stop rule as in stage 2), and the coordinator confirmed on
+   2026-12-25 (level 1) that they will not be run.
 
 ## Limits
 
