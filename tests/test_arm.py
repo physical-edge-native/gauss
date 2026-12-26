@@ -74,6 +74,7 @@ def test_same_seed_same_run_and_exact_resume():
         state = a.get_state()
         c = arm.ArmEnv(9, 9, cfg)  # another seed, then restored
         c.set_state(state)
+        assert np.array_equal(a._obs(), c._obs())  # what a resumed run sees first (gauss.vecenv's "obs")
         for x in acts[120:]:  # crosses an episode end (200 steps) and target resamples
             oa, ra, da, _ = a.step(x)
             oc, rc, dc, _ = c.step(x)

@@ -64,3 +64,29 @@ def test_max_noise_std_bounds_every_std(tmp_path):
     assert s["hp"]["max_noise_std"] == 0.5
     assert float(s["model"]["log_std"].exp().max()) <= 0.5 + 1e-6
     assert train.PPO["max_noise_std"] is None
+
+
+ARM = ["--robot", "ur5e", "--num-envs", "4", "--workers", "2", "--steps-per-env", "8", "--threads", "1", "--quiet"]
+
+
+@pytest.mark.parametrize("form", ["central", "split"])
+def test_arm_training_is_deterministic_and_resumes_exactly(tmp_path, form):
+    def run(out, seed, updates, *extra):
+        return train.main(["--out", str(tmp_path / out), "--seed", str(seed), "--updates", str(updates), "--form", form,
+                           *ARM, *extra])
+
+    assert run("a", 0, 2) == run("b", 0, 2) != run("c", 1, 2)
+    straight = run("straight", 0, 3)
+    run("resumed", 0, 2)
+    assert run("resumed", 0, 3, "--resume") == straight
+    config = json.loads((tmp_path / "a" / "config.json").read_text())
+    assert config["robot"] == "ur5e" and config["env"]["form"] == form
+    assert config["computation"]["controllers"] == (6 if form == "split" else 1)
+    rec = json.loads((tmp_path / "a" / "log.jsonl").read_text().splitlines()[-1])
+    assert "pos_err" in rec and "pos_err_settled" in rec and "lin_vel_err" not in rec
+    assert set(rec["reward_terms_per_step"]) == set(json.loads(json.dumps(config["reward_weights"])))
+
+
+def test_arm_refuses_the_legged_options(tmp_path):
+    with pytest.raises(SystemExit, match="--base-gait"):
+        train.main(["--out", str(tmp_path / "x"), "--updates", "1", *ARM, "--base-gait"])
