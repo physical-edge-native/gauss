@@ -1,8 +1,8 @@
 """Fetch the robot models at pinned commits and check them against recorded hashes.
 
 The model files are not committed to gauss. They are fetched from their upstream repositories at
-the commits below, keeping their license files (BSD-3-Clause for A2 and Go2; MIT OR Apache-2.0 for
-erg's robot), and every file is checked against the SHA-256 hashes in ``models.lock.json``.
+the commits below, keeping their license files (BSD-3-Clause for A2, Go2 and the UR5e arm; MIT OR
+Apache-2.0 for erg's robot), and every file is checked against the SHA-256 hashes in ``models.lock.json``.
 
     python -m gauss.models fetch    # fetch missing models and verify them
     python -m gauss.models verify   # verify only
@@ -45,6 +45,12 @@ _GO2_ASSETS = tuple(
     + ["calf_0", "calf_1", "calf_mirror_0", "calf_mirror_1", "foot", "hip_0", "hip_1"]
     + ["thigh_0", "thigh_1", "thigh_mirror_0", "thigh_mirror_1"]
 )
+_UR5E_ASSETS = tuple(
+    f"universal_robots_ur5e/assets/{name}.obj"
+    for name in ["base_0", "base_1", "forearm_0", "forearm_1", "forearm_2", "forearm_3"]
+    + ["shoulder_0", "shoulder_1", "shoulder_2", "upperarm_0", "upperarm_1", "upperarm_2", "upperarm_3"]
+    + ["wrist1_0", "wrist1_1", "wrist1_2", "wrist2_0", "wrist2_1", "wrist2_2", "wrist3"]
+)
 
 SOURCES = {
     # erg's robot (body layout L1), at the merge of erg#178 (#74; until then 7c2f070, the merge of erg#67);
@@ -70,6 +76,16 @@ SOURCES = {
         commit="eea4c7431b63da8278b0ff31638e0b0e941cec0e",
         files=("unitree_go2/LICENSE", "unitree_go2/README.md", "unitree_go2/go2.xml") + _GO2_ASSETS,
         xml="unitree_go2/go2.xml",
+    ),
+    # The robot arm of stage 4 (#105): Universal Robots UR5e, 6 joints, position actuators. The same Menagerie commit
+    # as Go2. Its LICENSE is BSD-3-Clause (ROS Industrial Consortium).
+    "ur5e": Source(
+        robot="ur5e",
+        repository="https://github.com/google-deepmind/mujoco_menagerie",
+        commit="eea4c7431b63da8278b0ff31638e0b0e941cec0e",
+        files=("universal_robots_ur5e/LICENSE", "universal_robots_ur5e/README.md", "universal_robots_ur5e/ur5e.xml")
+        + _UR5E_ASSETS,
+        xml="universal_robots_ur5e/ur5e.xml",
     ),
 }
 
