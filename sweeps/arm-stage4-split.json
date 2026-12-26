@@ -1,0 +1,33 @@
+{
+ "note": "Stage 4, the robot arm (#105): the split form, 64-64 per joint, 5 seeds, 50 M environment steps, the UR5e reaching task (gauss.arm). Runs only if the central form supports H1; stops when 3 seeds miss Q. Design: docs/design/2026-12-27-arm-stage4.md. Written by an AI assistant.",
+ "budget_env_steps": 50000000,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": [
+  "--entropy-coef",
+  "0",
+  "--max-noise-std",
+  "1.0"
+ ],
+ "grid": {
+  "robot": [
+   "ur5e"
+  ],
+  "form": [
+   "split"
+  ],
+  "hidden": [
+   [
+    64,
+    64
+   ]
+  ],
+  "seed": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ]
+ }
+}
