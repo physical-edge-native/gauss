@@ -1,0 +1,30 @@
+{
+ "note": "Stage 4, the robot arm (#105): the central form, 256-128-64, 5 seeds, 50 M environment steps, the UR5e reaching task (gauss.arm). Runs first; Q is fixed from these runs before any split run. Design: docs/design/2026-12-27-arm-stage4.md. Written by an AI assistant.",
+ "budget_env_steps": 50000000,
+ "workers_per_run": 4,
+ "threads_per_run": 4,
+ "args": [
+  "--entropy-coef",
+  "0",
+  "--max-noise-std",
+  "1.0"
+ ],
+ "grid": {
+  "robot": [
+   "ur5e"
+  ],
+  "form": [
+   "central"
+  ],
+  "hidden": [
+   null
+  ],
+  "seed": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ]
+ }
+}
