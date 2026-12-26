@@ -46,6 +46,10 @@ N_JOINTS = 6
 MSG_LEARNED = 4
 JOINT_OBS = 4 + 3 + N_JOINTS + 2 * MSG_LEARNED  # 21
 JOINT_ACT = 1 + MSG_LEARNED  # 5
+# Values in each step's info, gathered by gauss.vecenv. since_target: control steps since the current target was set
+# (1 to command_resample_s / dt); the error is the one after this step, still against that target.
+INFO_KEYS = ("pos_err", "fell", "time_out", "ep_len", "ep_return", "since_target")
+SETTLED_S = 1.0  # gauss.train reports the error averaged over steps at least this long after a new target
 # Every target lies in this box (world frame, m): about +-0.2 m (x, y) and +-0.15 m (z) around the end's home position
 # (-0.134, 0.492, 0.488). Every corner is reachable with joint offsets of at most 1 rad from the home pose
 # (tests/test_arm.py), the largest offset the action allows (action_scale * action_clip).
@@ -216,6 +220,9 @@ class ArmEnv:
         a = np.clip(a, -c["action_clip"], c["action_clip"])
         d.ctrl[:] = self.home + c["action_scale"] * a
         mujoco.mj_step(m, d, nstep=self.nstep)
+        # After mj_step the positions of bodies and sites are those at the start of its last substep; recompute them
+        # from the state, so that the end's position is the same as after a restore (set_state) and one substep newer.
+        mujoco.mj_kinematics(m, d)
         self.t += 1
 
         dq = d.qvel[self.vadr]
@@ -240,7 +247,7 @@ class ArmEnv:
             self._exchange_messages()
         time_out = self.t >= self.max_steps
         info = {"pos_err": err, "fell": False, "time_out": time_out, "ep_len": self.t, "ep_return": self.ep_return,
-                "since_target": self.t % self.resample_every}
+                "since_target": (self.t - 1) % self.resample_every + 1}
         if time_out:
             obs = self.reset()
         else:

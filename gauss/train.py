@@ -1,9 +1,12 @@
 """PPO on CPUs for walking, in the central form (one MLP policy for all 12 joints) or the neighbours-only split form
 (one controller per leg, the same weights for the four legs, with messages between neighbouring legs; gauss.env).
+With --robot ur5e, the same for the arm's reaching task (gauss.arm): one policy for the 6 joints, or one controller per
+joint with the same weights for the six, exchanging messages with its neighbours along the chain.
 
     python -m gauss.train --out runs/a2-s0 --seed 0 --minutes 75
     python -m gauss.train --out runs/a2-split-s0 --form split --hidden 64,64 --seed 0 --minutes 75
     python -m gauss.train --out runs/a2-s0 --resume          # continue from runs/a2-s0/last.pt (same options)
+    python -m gauss.train --out runs/ur5e-split-s0 --robot ur5e --form split --seed 0 --minutes 75
 
 Both forms use the same algorithm and the same critic: a value network on the whole-body observation, used only in
 training. In the split form the four legs' Gaussian log probabilities are summed into the robot's, so PPO's ratio,
@@ -30,7 +33,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from . import gait, machine
+from . import arm, gait, machine, sim
 from .env import CONFIG, LEG_ACT, LEG_JOINTS, LEG_OBS, MSG_SIZE, N_LEGS, REWARD_WEIGHTS, ROBOT_CONFIG
 from .vecenv import VecEnv
 
@@ -94,43 +97,63 @@ class ActorCritic(nn.Module):
         return self.critic(obs).squeeze(-1)
 
 
-class SplitActorCritic(nn.Module):
-    """Split form: one actor network shared by the four legs, applied to each leg's own observation (which holds
-    its leg identifier); the critic sees the whole-body observation at the start of the env's observation. The
-    robot's action is the four legs' actions in a row (N_LEGS * LEG_ACT), with one learned standard deviation per
-    leg action value shared by the legs, so the robot's log probability is the sum over legs."""
+def unit_layout(robot: str = "a2") -> dict:
+    """The split form's controllers for `robot`: how many (n), the action values of one (act), how many of those are
+    joint targets (joints, the rest are learned message values), and the message values sent per control step by one
+    controller at most and by the whole robot. A quadruped has one per leg (gauss.env), the arm one per joint
+    (gauss.arm)."""
+    if robot == arm.ROBOT:
+        return {"n": arm.N_JOINTS, "obs": arm.JOINT_OBS, "act": arm.JOINT_ACT, "joints": 1,
+                "msg_per_controller": 2 * arm.MSG_LEARNED,
+                "msg_robot": 2 * (arm.N_JOINTS - 1) * arm.MSG_LEARNED}  # each of the 5 links, both ways
+    return {"n": N_LEGS, "obs": LEG_OBS, "act": LEG_ACT, "joints": LEG_JOINTS,
+            "msg_per_controller": 2 * MSG_SIZE, "msg_robot": N_LEGS * 2 * MSG_SIZE}
 
-    def __init__(self, critic_dim, hidden, init_std, critic_hidden, msg_init_std=None, leg_obs=LEG_OBS):
+
+class SplitActorCritic(nn.Module):
+    """Split form: one actor network shared by the controllers (the four legs, or the arm's six joints), applied to
+    each controller's own observation (which holds its identifier); the critic sees the whole-body observation at the
+    start of the env's observation. The robot's action is the controllers' actions in a row (n_units * unit_act), with
+    one learned standard deviation per controller action value shared by the controllers, so the robot's log
+    probability is the sum over controllers."""
+
+    def __init__(self, critic_dim, hidden, init_std, critic_hidden, msg_init_std=None, leg_obs=LEG_OBS,
+                 n_units=N_LEGS, unit_act=LEG_ACT, unit_joints=LEG_JOINTS):
         super().__init__()
         self.critic_dim = critic_dim
         self.leg_obs = leg_obs
-        self.actor = mlp([leg_obs] + hidden, LEG_ACT)
+        self.n_units, self.unit_act = n_units, unit_act
+        self.actor = mlp([leg_obs] + hidden, unit_act)
         self.critic = mlp([critic_dim] + critic_hidden, 1)
-        log_std = torch.full((LEG_ACT,), float(np.log(init_std)))
+        log_std = torch.full((unit_act,), float(np.log(init_std)))
         if msg_init_std is not None:
-            log_std[LEG_JOINTS:] = float(np.log(msg_init_std))
+            log_std[unit_joints:] = float(np.log(msg_init_std))
         self.log_std = nn.Parameter(log_std)
 
     def mean(self, obs):
-        legs = obs[:, self.critic_dim:].reshape(obs.shape[0] * N_LEGS, self.leg_obs)
-        return self.actor(legs).reshape(obs.shape[0], N_LEGS * LEG_ACT)
+        units = obs[:, self.critic_dim:].reshape(obs.shape[0] * self.n_units, self.leg_obs)
+        return self.actor(units).reshape(obs.shape[0], self.n_units * self.unit_act)
 
     def dist(self, obs):
-        return torch.distributions.Normal(self.mean(obs), self.log_std.exp().repeat(N_LEGS).expand(obs.shape[0], -1))
+        return torch.distributions.Normal(self.mean(obs),
+                                          self.log_std.exp().repeat(self.n_units).expand(obs.shape[0], -1))
 
     def value(self, obs):
         return self.critic(obs[:, :self.critic_dim]).squeeze(-1)
 
 
-def _leg_obs(obs_dim, critic_dim):
-    """One leg's observation size: LEG_OBS, plus the gait clock's values when the diagnostic clock is on (#25)."""
-    return (obs_dim - critic_dim) // N_LEGS if obs_dim > critic_dim else LEG_OBS
+def _leg_obs(obs_dim, critic_dim, robot="a2"):
+    """One controller's observation size: LEG_OBS (or the arm's JOINT_OBS), plus the gait clock's values when the
+    diagnostic clock is on (#25)."""
+    u = unit_layout(robot)
+    return (obs_dim - critic_dim) // u["n"] if obs_dim > critic_dim else u["obs"]
 
 
-def make_model(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden, init_std, msg_init_std=None):
+def make_model(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden, init_std, msg_init_std=None, robot="a2"):
     if form == "split":
+        u = unit_layout(robot)
         return SplitActorCritic(critic_dim, hidden, init_std, critic_hidden, msg_init_std,
-                                _leg_obs(obs_dim, critic_dim))
+                                _leg_obs(obs_dim, critic_dim, robot), u["n"], u["act"], u["joints"])
     return ActorCritic(obs_dim, act_dim, hidden, init_std, critic_hidden)
 
 
@@ -141,15 +164,17 @@ def mlp_size(sizes, out) -> dict:
     return {"layers": dims, "params": macs + sum(dims[1:]), "macs": macs}
 
 
-def computation(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden, base_gait=False) -> dict:
+def computation(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden, base_gait=False, robot="a2") -> dict:
     """Size of the policy per controller and for the whole robot, as run on the robot (the mean action; the
     critic and the standard deviations are used only in training, reported separately)."""
     if form == "split":
-        c = mlp_size([_leg_obs(obs_dim, critic_dim)] + hidden, LEG_ACT)
-        n = N_LEGS
-        # Every control step each leg sends its message (foot contact and learned values) to its two neighbours.
-        msgs = {"message_values_sent_per_controller": 2 * MSG_SIZE,
-                "message_values_sent_robot": N_LEGS * 2 * MSG_SIZE}
+        u = unit_layout(robot)
+        c = mlp_size([_leg_obs(obs_dim, critic_dim, robot)] + hidden, u["act"])
+        n = u["n"]
+        # Every control step each leg sends its message (foot contact and learned values) to its two neighbours; each
+        # of the arm's joints sends its learned values to its one or two neighbours along the chain.
+        msgs = {"message_values_sent_per_controller": u["msg_per_controller"],
+                "message_values_sent_robot": u["msg_robot"]}
     else:
         c = mlp_size([obs_dim] + hidden, act_dim)
         n = 1
@@ -166,7 +191,7 @@ def computation(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden, base_
             **msgs, "critic_training_only": mlp_size([critic_dim] + critic_hidden, 1)}
 
 
-def training_macs(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden, hp) -> dict:
+def training_macs(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden, hp, robot="a2") -> dict:
     """Multiply-adds of the networks in one PPO update (#66: the equal-computation points of the effect study).
 
     Counted from the layer shapes, as PyTorch's FLOP counter counts them (matrix products only; tests/test_computation.py
@@ -180,7 +205,8 @@ def training_macs(form, obs_dim, act_dim, critic_dim, hidden, critic_hidden, hp)
         f = sum(a * b for a, b in zip(dims[:-1], dims[1:]))
         return copies * f, copies * (2 * f - dims[0] * dims[1])
     if form == "split":
-        pf, pb = fwd_bwd([LEG_OBS] + hidden + [LEG_ACT], N_LEGS)
+        u = unit_layout(robot)
+        pf, pb = fwd_bwd([u["obs"]] + hidden + [u["act"]], u["n"])
     else:
         pf, pb = fwd_bwd([obs_dim] + hidden + [act_dim], 1)
     cf, cb = fwd_bwd([critic_dim] + critic_hidden + [1], 1)
@@ -212,7 +238,9 @@ def git_commit() -> str | None:
 def env_config(robot: str, **overrides) -> dict:
     """The task settings for `robot`: CONFIG, then the robot's own settings (env.ROBOT_CONFIG), then `overrides`.
     Written to config.json, and passed to every env, so it must already hold the robot's settings: starting from
-    CONFIG alone would give erg's robot A2's command ranges."""
+    CONFIG alone would give erg's robot A2's command ranges. For the arm: gauss.arm's CONFIG, then `overrides`."""
+    if robot == arm.ROBOT:
+        return {**arm.CONFIG, **overrides}
     return {**CONFIG, **ROBOT_CONFIG.get(robot, {}), **overrides}
 
 
@@ -271,31 +299,44 @@ def main(argv=None):
     for key in ("entropy_coef", "lr", "schedule", "init_noise_std", "max_noise_std"):
         if getattr(args, key) is not None:
             hp[key] = getattr(args, key)
-    env_cfg = env_config(args.robot, form=args.form, obs_foot_contact=args.foot_contact, msg_loss=args.msg_loss,
-                         msg_delay=args.msg_delay, msg_jitter=args.msg_jitter,
-                         **({"msg_same_step": True} if args.msg_same_step else {}),
-                         **({"obs_scales": dict(CONFIG["obs_scales"], command=tuple(
-                             float(x) for x in args.command_obs_scale.split(",")))}
-                            if args.command_obs_scale else {}),
-                         **({"gait_clock_period": args.gait_clock_period} if args.gait_clock_period else {}),
-                         **({"base_gait": True} if args.base_gait else {}))
+    is_arm = args.robot == arm.ROBOT
+    u = unit_layout(args.robot)
+    if is_arm:
+        given = {"--foot-contact": args.foot_contact, "--msg-same-step": args.msg_same_step,
+                 "--command-obs-scale": args.command_obs_scale, "--gait-clock-period": args.gait_clock_period,
+                 "--base-gait": args.base_gait}
+        legged_only = [name for name, value in given.items() if value]
+        if legged_only:
+            raise SystemExit(f"{', '.join(legged_only)}: for the legged robots only, not for {arm.ROBOT}")
+        env_cfg = env_config(args.robot, form=args.form, msg_loss=args.msg_loss, msg_delay=args.msg_delay,
+                             msg_jitter=args.msg_jitter)
+    else:
+        env_cfg = env_config(args.robot, form=args.form, obs_foot_contact=args.foot_contact, msg_loss=args.msg_loss,
+                             msg_delay=args.msg_delay, msg_jitter=args.msg_jitter,
+                             **({"msg_same_step": True} if args.msg_same_step else {}),
+                             **({"obs_scales": dict(CONFIG["obs_scales"], command=tuple(
+                                 float(x) for x in args.command_obs_scale.split(",")))}
+                                if args.command_obs_scale else {}),
+                             **({"gait_clock_period": args.gait_clock_period} if args.gait_clock_period else {}),
+                             **({"base_gait": True} if args.base_gait else {}))
     os.makedirs(args.out, exist_ok=True)
 
     torch.manual_seed(args.seed)
     torch.use_deterministic_algorithms(True)
     gen = torch.Generator().manual_seed(args.seed)
-    weights = dict(REWARD_WEIGHTS)
+    base_weights = arm.REWARD_WEIGHTS if is_arm else REWARD_WEIGHTS
+    weights = dict(base_weights)
     for item in args.reward_weight:
         name, _, value = item.partition("=")
         if name not in weights or not value:
             raise SystemExit(f"--reward-weight {item}: give NAME=VALUE with NAME one of {sorted(weights)}")
         weights[name] = float(value)
     venv = VecEnv(args.robot, hp["num_envs"], hp["num_workers"], args.seed, env_cfg,
-                  weights if weights != REWARD_WEIGHTS else None)
+                  weights if weights != base_weights else None)
     N, T = hp["num_envs"], hp["steps_per_env"]
     obs_dim, act_dim, critic_dim = venv.dims()
     ac = make_model(args.form, obs_dim, act_dim, critic_dim, hidden, hp["critic_hidden"], hp["init_noise_std"],
-                    hp["msg_init_noise_std"])
+                    hp["msg_init_noise_std"], robot=args.robot)
     opt = torch.optim.Adam(ac.parameters(), lr=hp["lr"])
     lr = hp["lr"]
     update, env_steps, wall_prev, cpu_prev = 0, 0, 0.0, 0.0
@@ -311,7 +352,7 @@ def main(argv=None):
         if args.form == "split":
             same += ("msg_init_noise_std", "msg_in_entropy")
         if (any(s["hp"].get(k) != hp[k] for k in same) or s["env_config"] != env_cfg
-                or s.get("reward_weights", REWARD_WEIGHTS) != weights):
+                or s.get("reward_weights", base_weights) != weights):
             raise SystemExit(f"{ckpt} was made with other settings; give the same options as the first run")
         ac.load_state_dict(s["model"])
         opt.load_state_dict(s["opt"])
@@ -341,9 +382,9 @@ def main(argv=None):
                        "reward_weights": weights, "ppo": hp, "obs_dim": obs_dim, "act_dim": act_dim,
                        "critic_obs_dim": critic_dim,
                        "computation": computation(args.form, obs_dim, act_dim, critic_dim, hidden,
-                                                  hp["critic_hidden"], base_gait=args.base_gait),
+                                                  hp["critic_hidden"], base_gait=args.base_gait, robot=args.robot),
                        "training_macs": training_macs(args.form, obs_dim, act_dim, critic_dim, hidden,
-                                                      hp["critic_hidden"], hp),
+                                                      hp["critic_hidden"], hp, robot=args.robot),
                        "torch": torch.__version__, "threads": args.threads, "commit": git_commit(),
                        "machine": machine.describe()}, f, indent=1)
     obs = torch.from_numpy(venv.obs())
@@ -378,6 +419,8 @@ def main(argv=None):
         ep = {"ret": [], "len": [], "fell": 0, "ended": 0}
         lin_err = yaw_err = 0.0
         fwd_v, fwd_n = 0.0, 0
+        pos_err, settled_sum, settled_n = 0.0, 0.0, 0
+        settled_from = int(round(arm.SETTLED_S / sim.CONTROL_PERIOD))
         with torch.no_grad():
             for t in range(T):
                 d = ac.dist(obs)
@@ -392,11 +435,17 @@ def main(argv=None):
                 buf_rew[t] = r + hp["gamma"] * buf_val[t] * timeout  # bootstrap on time-out (rsl_rl)
                 buf_done[t] = torch.from_numpy(done.astype(np.float32))
                 obs = torch.from_numpy(o)
-                lin_err += info["lin_err"].mean() / T
-                yaw_err += info["yaw_err"].mean() / T
-                fwd = info["cmd_vx"] >= 0.5
-                fwd_v += info["vx"][fwd].sum()
-                fwd_n += int(fwd.sum())
+                if is_arm:
+                    pos_err += info["pos_err"].mean() / T
+                    settled = info["since_target"] >= settled_from
+                    settled_sum += info["pos_err"][settled].sum()
+                    settled_n += int(settled.sum())
+                else:
+                    lin_err += info["lin_err"].mean() / T
+                    yaw_err += info["yaw_err"].mean() / T
+                    fwd = info["cmd_vx"] >= 0.5
+                    fwd_v += info["vx"][fwd].sum()
+                    fwd_n += int(fwd.sum())
                 if done.any():
                     ep["ret"] += info["ep_return"][done].tolist()
                     ep["len"] += info["ep_len"][done].tolist()
@@ -432,7 +481,7 @@ def main(argv=None):
                 logp = d.log_prob(f_act[idx]).sum(-1)
                 ent_all = d.entropy()
                 if args.form == "split" and not hp["msg_in_entropy"]:  # joint targets only (#28)
-                    ent_all = ent_all.reshape(-1, N_LEGS, LEG_ACT)[..., :LEG_JOINTS]
+                    ent_all = ent_all.reshape(-1, u["n"], u["act"])[..., :u["joints"]]
                 ent = ent_all.reshape(ent_all.shape[0], -1).sum(-1).mean()
                 v = ac.value(f_obs[idx])
                 with torch.no_grad():  # KL(old || new) for diagonal Gaussians, as rsl_rl
@@ -482,17 +531,26 @@ def main(argv=None):
             "lr": lr, "std": round(float(ac.log_std.detach().exp().mean()), 4),
             **{k: round(v / n_mb, 6) for k, v in stats.items()},
         }
+        if is_arm:  # the arm's measures in place of the legged ones (no falls: every episode runs to its end)
+            for k in ("lin_vel_err", "yaw_rate_err", "vx_when_cmd_ge_0.5"):
+                del rec[k]
+            rec["pos_err"] = round(float(pos_err), 4)
+            rec["pos_err_settled"] = round(settled_sum / settled_n, 4) if settled_n else None
         if args.form == "split":  # the joint targets' and the learned message values' noise, separately
             leg_std = ac.log_std.detach().exp()
-            rec["std_joints"] = round(float(leg_std[:LEG_JOINTS].mean()), 4)
-            rec["std_messages"] = round(float(leg_std[LEG_JOINTS:].mean()), 4)
+            rec["std_joints"] = round(float(leg_std[:u["joints"]].mean()), 4)
+            rec["std_messages"] = round(float(leg_std[u["joints"]:].mean()), 4)
         sums, cpu_w = venv.stats()
         rec["cpu_s"] = round(cpu_prev + (time.process_time() - c0) + (cpu_w - cpu_workers0), 1)
         rec["reward_terms_per_step"] = {k: round(v / B, 6) for k, v in sums.items()}
         rec["param_digest"] = param_digest(ac)
         log.write(json.dumps(rec) + "\n")
         log.flush()
-        if not args.quiet and (update % 10 == 0 or update == 1):
+        if not args.quiet and (update % 10 == 0 or update == 1) and is_arm:
+            print(f"u{update} steps={env_steps} wall={rec['wall_s']:.0f}s cpu={rec.get('cpu_s')} "
+                  f"R={rec['ep_return']} err={rec['pos_err']} settled={rec['pos_err_settled']} lr={lr:.2e} "
+                  f"std={rec['std']} roll={rec['rollout_s']} upd={rec['update_s']}", flush=True)
+        elif not args.quiet and (update % 10 == 0 or update == 1):
             print(f"u{update} steps={env_steps} wall={rec['wall_s']:.0f}s cpu={rec.get('cpu_s')} "
                   f"R={rec['ep_return']} L={rec['ep_len']} lin={rec['lin_vel_err']} yaw={rec['yaw_rate_err']} "
                   f"fall={rec['fall_rate']} vx={rec['vx_when_cmd_ge_0.5']} lr={lr:.2e} std={rec['std']} "

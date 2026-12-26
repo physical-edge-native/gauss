@@ -11,16 +11,27 @@ import time
 
 import numpy as np
 
-INFO_KEYS = ("lin_err", "yaw_err", "fell", "time_out", "ep_len", "ep_return", "vx", "cmd_vx")
+INFO_KEYS = ("lin_err", "yaw_err", "fell", "time_out", "ep_len", "ep_return", "vx", "cmd_vx")  # legged robots
+
+
+def info_keys_for(robot: str) -> tuple[str, ...]:
+    from gauss import arm  # light: no torch
+
+    return arm.INFO_KEYS if robot == arm.ROBOT else INFO_KEYS
 
 
 def _worker(conn, robot, seed, env_ids, config, weights):
     os.environ["OMP_NUM_THREADS"] = "1"
-    from gauss import sim
+    from gauss import arm, sim
     from gauss.env import WalkEnv
 
-    model = sim.build_model(robot)  # one compiled model per process, shared by its envs
-    envs = [WalkEnv(robot, seed, i, config, weights, model) for i in env_ids]
+    if robot == arm.ROBOT:
+        model = arm.build_model((config or {}).get("payload_kg", 0.0))
+        envs = [arm.ArmEnv(seed, i, config, weights, model) for i in env_ids]
+    else:
+        model = sim.build_model(robot)  # one compiled model per process, shared by its envs
+        envs = [WalkEnv(robot, seed, i, config, weights, model) for i in env_ids]
+    info_keys = info_keys_for(robot)
     k = len(envs)
     while True:
         cmd, arg = conn.recv()
@@ -28,11 +39,11 @@ def _worker(conn, robot, seed, env_ids, config, weights):
             obs = np.empty((k, envs[0].obs_dim), np.float32)
             rew = np.empty(k, np.float32)
             done = np.empty(k, bool)
-            info = {key: np.empty(k) for key in INFO_KEYS}
+            info = {key: np.empty(k) for key in info_keys}
             for j, e in enumerate(envs):
                 o, r, d, inf = e.step(arg[j])
                 obs[j], rew[j], done[j] = o, r, d
-                for key in INFO_KEYS:
+                for key in info_keys:
                     info[key][j] = inf[key]
             conn.send((obs, rew, done, info))
         elif cmd == "dims":
@@ -59,6 +70,7 @@ class VecEnv:
     def __init__(self, robot: str, num_envs: int, num_workers: int, seed: int, config=None, weights=None):
         assert num_envs % num_workers == 0
         self.num_envs, self.k = num_envs, num_envs // num_workers
+        self.info_keys = info_keys_for(robot)
         ctx = mp.get_context("spawn")
         self.conns, self.procs = [], []
         for w in range(num_workers):
@@ -86,7 +98,7 @@ class VecEnv:
         obs = np.concatenate([p[0] for p in parts])
         rew = np.concatenate([p[1] for p in parts])
         done = np.concatenate([p[2] for p in parts])
-        info = {key: np.concatenate([p[3][key] for p in parts]) for key in INFO_KEYS}
+        info = {key: np.concatenate([p[3][key] for p in parts]) for key in self.info_keys}
         return obs, rew, done, info
 
     def stats(self):
