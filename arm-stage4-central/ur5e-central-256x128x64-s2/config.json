@@ -1,0 +1,117 @@
+{
+ "robot": "ur5e",
+ "seed": 2,
+ "form": "central",
+ "env": {
+  "episode_s": 4.0,
+  "command_resample_s": 2.0,
+  "action_scale": 0.25,
+  "action_clip": 4.0,
+  "obs_scales": {
+   "dof_vel": 0.1,
+   "pos_err": 5.0
+  },
+  "init_joint_noise": 0.1,
+  "tracking_sigma": 0.01,
+  "payload_kg": 0.0,
+  "form": "central",
+  "msg_loss": 0.0,
+  "msg_delay": 0,
+  "msg_jitter": 0,
+  "msg_clip": 1.0
+ },
+ "reward_weights": {
+  "tracking_pos": 1.0,
+  "dof_vel": -0.001,
+  "dof_acc": -2.5e-07,
+  "torques": -1e-05,
+  "action_rate": -0.01
+ },
+ "ppo": {
+  "num_envs": 512,
+  "num_workers": 4,
+  "steps_per_env": 24,
+  "hidden": [
+   256,
+   128,
+   64
+  ],
+  "critic_hidden": [
+   256,
+   128,
+   64
+  ],
+  "activation": "elu",
+  "init_noise_std": 1.0,
+  "msg_init_noise_std": 0.1,
+  "max_noise_std": 1.0,
+  "msg_in_entropy": false,
+  "gamma": 0.99,
+  "lam": 0.95,
+  "epochs": 5,
+  "minibatches": 4,
+  "clip": 0.2,
+  "value_coef": 1.0,
+  "entropy_coef": 0.0,
+  "lr": 0.001,
+  "schedule": "adaptive",
+  "desired_kl": 0.01,
+  "max_grad_norm": 1.0,
+  "checkpoint_every": 50,
+  "form": "central"
+ },
+ "obs_dim": 27,
+ "act_dim": 6,
+ "critic_obs_dim": 27,
+ "computation": {
+  "controllers": 1,
+  "per_controller": {
+   "layers": [
+    27,
+    256,
+    128,
+    64,
+    6
+   ],
+   "params": 48710,
+   "macs": 48256
+  },
+  "robot": {
+   "params": 48710,
+   "macs": 48256,
+   "distinct_params": 48710
+  },
+  "message_values_sent_per_controller": 0,
+  "message_values_sent_robot": 0,
+  "critic_training_only": {
+   "layers": [
+    27,
+    256,
+    128,
+    64,
+    1
+   ],
+   "params": 48385,
+   "macs": 47936
+  }
+ },
+ "training_macs": {
+  "rollout": 1206550528,
+  "learning": 16880762880,
+  "per_update": 18087313408,
+  "per_env_step": 1471949.3333333333
+ },
+ "torch": "2.15.0+cpu",
+ "threads": 4,
+ "commit": "bf0c83b5461c2b1ce22ceb3dab48e5e52aca91d5",
+ "machine": {
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "physical_cores": 4,
+  "threads": 4,
+  "memory_gib": 15.7,
+  "os": "Linux 6.18.44-fc-v5705",
+  "python": "3.13.18",
+  "mujoco": "4.0.1",
+  "numpy": "2.5.5"
+ }
+}
